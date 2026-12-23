@@ -2,6 +2,7 @@ import 'package:ente_components/components/divider_component.dart';
 import 'package:ente_components/src/components/menu_component_surface_style.dart';
 import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 class MenuGroupComponent extends StatelessWidget {
@@ -9,20 +10,23 @@ class MenuGroupComponent extends StatelessWidget {
     super.key,
     required this.items,
     this.backgroundColor,
-    this.borderRadius = const BorderRadius.all(Radius.circular(Radii.button)),
+    BorderRadius? borderRadius,
     this.clipBehavior = Clip.hardEdge,
     this.showDividers = false,
     this.dividerPadding = EdgeInsets.zero,
     this.dividerColor,
-  });
+  }) : _borderRadius = borderRadius;
 
   final List<Widget> items;
   final Color? backgroundColor;
-  final BorderRadius borderRadius;
+  final BorderRadius? _borderRadius;
   final Clip clipBehavior;
   final bool showDividers;
   final EdgeInsetsGeometry dividerPadding;
   final Color? dividerColor;
+
+  BorderRadius get borderRadius =>
+      _borderRadius ?? YoloStyle.radius(Radii.button);
 
   static BorderRadius itemBorderRadius({
     required int index,

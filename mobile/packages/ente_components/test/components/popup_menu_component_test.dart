@@ -68,8 +68,11 @@ void main() {
       expect(
         await pixelColor(tester, boundaryKey, thirdRow + const Offset(8, 8)),
         mode == ThemeMode.dark
-            ? ColorTokens.dark.fillLight
-            : ColorTokens.light.fillLight,
+            ? ColorTokens.forApp(
+                ComponentApp.photos,
+                brightness: Brightness.dark,
+              ).fillLight
+            : ColorTokens.forApp(ComponentApp.photos).fillLight,
       );
       await tester.pumpAndSettle();
     });
@@ -155,14 +158,14 @@ void main() {
       await tester.pumpWidget(app(mode));
       await tester.pumpAndSettle();
       final colors = mode == ThemeMode.dark
-          ? ColorTokens.dark
-          : ColorTokens.light;
+          ? ColorTokens.forApp(ComponentApp.photos, brightness: Brightness.dark)
+          : ColorTokens.forApp(ComponentApp.photos);
       final firstRow = tester.getTopLeft(
         find.byKey(const ValueKey('ente-popup-menu-item-0')),
       );
       expect(
         await pixelColor(tester, boundaryKey, firstRow + const Offset(100, 8)),
-        colors.fillLight,
+        Color(colors.fillLight.toARGB32()),
       );
 
       for (final icon in [

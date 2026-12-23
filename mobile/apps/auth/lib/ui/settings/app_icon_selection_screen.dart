@@ -1,25 +1,41 @@
 import 'package:ente_auth/ui/settings/components/auth_settings_page_scaffold.dart';
+import 'package:ente_auth/yolo/ui/yolo_logo.dart';
+import 'package:ente_auth/yolo/yolo_strings.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_strings/ente_strings.dart';
-import 'package:figma_squircle/figma_squircle.dart';
 import 'package:flutter/material.dart';
 import 'package:launcher_icon_switcher/launcher_icon_switcher.dart';
 import 'package:logging/logging.dart';
 
+// Colours mirror android/app/src/yolo/res/drawable/yolo_icon_*.xml.
 enum AppIcon {
   iconDefault(
-    "Default",
     "IconDefault",
-    "assets/launcher_icon/icon-default.png",
+    Color(0xFF6750A4),
+    Color(0xFFD0BCFF),
+    Color(0xFFFFFFFF),
   ),
-  iconLight("Light", "IconLight", "assets/launcher_icon/icon-light.png"),
-  iconDark("Dark", "IconDark", "assets/launcher_icon/icon-dark.png"),
-  iconOG("Shield", "IconOG", "assets/launcher_icon/icon-og.png");
+  iconLight(
+    "IconLight",
+    Color(0xFFF6EDFF),
+    Color(0xFF6750A4),
+    Color(0xFF21005D),
+  ),
+  iconDark("IconDark", Color(0xFF141218), Color(0xFFD0BCFF), Color(0xFFEADDFF)),
+  iconOG("IconOG", Color(0xFFFF8A65), Color(0xFFFFF3E0), Color(0xFF4E1500));
 
-  final String name;
   final String id;
-  final String path;
-  const AppIcon(this.name, this.id, this.path);
+  final Color background;
+  final Color ring;
+  final Color keyhole;
+  const AppIcon(this.id, this.background, this.ring, this.keyhole);
+
+  String label(BuildContext context) => switch (this) {
+    iconDefault => yolo(context, 'Фиолетовая', 'Violet'),
+    iconLight => yolo(context, 'Светлая', 'Light'),
+    iconDark => yolo(context, 'Тёмная', 'Dark'),
+    iconOG => yolo(context, 'Коралловая', 'Coral'),
+  };
 }
 
 class AppIconSelectionScreen extends StatefulWidget {
@@ -120,11 +136,13 @@ class _AppIconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MenuComponent(
-      title: appIcon.name,
+      title: appIcon.label(context),
       selected: isSelected,
-      leading: ClipSmoothRect(
-        radius: SmoothBorderRadius(cornerRadius: 8, cornerSmoothing: 1),
-        child: Image(width: 36, height: 36, image: AssetImage(appIcon.path)),
+      leading: YoloLogo(
+        size: 48,
+        background: appIcon.background,
+        ring: appIcon.ring,
+        keyhole: appIcon.keyhole,
       ),
       trailing: RadioComponent(
         selected: isSelected,

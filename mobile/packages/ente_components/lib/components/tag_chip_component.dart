@@ -5,6 +5,7 @@ import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/spacing.dart';
 import 'package:ente_components/theme/text_styles.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 enum TagChipComponentState { selected, unselected, disabled }
@@ -43,7 +44,7 @@ class TagChipComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.componentColors;
     final contentColor = switch (state) {
-      TagChipComponentState.selected => colors.specialWhite,
+      TagChipComponentState.selected => YoloStyle.onColor(colors.primary),
       TagChipComponentState.unselected => colors.textLight,
       TagChipComponentState.disabled => colors.textLightest,
     };

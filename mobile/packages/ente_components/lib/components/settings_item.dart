@@ -4,6 +4,7 @@ import 'package:ente_components/components/menu_component.dart';
 import 'package:ente_components/theme/colors.dart';
 import 'package:ente_components/theme/icon_sizes.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -51,7 +52,7 @@ class SettingsItem extends StatelessWidget {
       subtitle: subtitle,
       titleColor: textColor,
       iconColor: iconColor,
-      leading: _buildLeading(iconColor),
+      leading: _buildLeading(colors),
       trailing: trailing ?? (showChevron ? _chevron(colors) : null),
       showOnlyLoadingState: showOnlyLoadingState,
       titleMaxLines: titleMaxLines,
@@ -65,24 +66,31 @@ class SettingsItem extends StatelessWidget {
         : Semantics(identifier: identifier, child: item);
   }
 
-  Widget? _buildLeading(Color color) {
-    if (icon != null) {
-      return HugeIcon(
-        icon: icon!,
-        color: color,
-        size: IconSizes.small,
-        strokeWidth: 1.6,
-      );
-    }
-    if (svgIconPath != null) {
-      return SvgPicture.asset(
-        svgIconPath!,
-        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        width: IconSizes.small,
-        height: IconSizes.small,
-      );
-    }
-    return null;
+  Widget? _buildLeading(ColorTokens colors) {
+    if (icon == null && svgIconPath == null) return null;
+    final background = isDestructive
+        ? colors.warningLight
+        : colors.primaryLight;
+    final foreground = isDestructive
+        ? colors.warning
+        : YoloStyle.onColor(background);
+    return Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: YoloStyle.radius(15),
+      ),
+      child: icon != null
+          ? HugeIcon(icon: icon!, color: foreground, size: 23, strokeWidth: 2)
+          : SvgPicture.asset(
+              svgIconPath!,
+              colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+              width: 23,
+              height: 23,
+            ),
+    );
   }
 
   Widget _chevron(ColorTokens colors) {

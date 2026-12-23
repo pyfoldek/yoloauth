@@ -114,43 +114,50 @@ class IconUtils {
     }
   }
 
+  /// Titles to look an icon up by, most specific first.
+  Iterable<String> _candidates(String provider) sync* {
+    final title = _getProviderTitle(provider);
+    yield title;
+    for (final char in _titleSplitCharacters) {
+      if (title.contains(char)) yield title.split(char)[0];
+    }
+  }
+
+  /// The colour of the service, or null when it is unknown.
+  Color? brandColor(String provider) {
+    for (final title in _candidates(provider)) {
+      final hex = _customIcons[title]?.color ?? _simpleIcons[title]?.color;
+      final value = hex == null ? null : int.tryParse('FF$hex', radix: 16);
+      if (value != null) return Color(value);
+    }
+    return null;
+  }
+
   Widget getIcon(BuildContext context, String provider, {double width = 24}) {
     try {
-      final providerTitle = _getProviderTitle(provider);
-      final List<String> titlesList = [providerTitle];
-      titlesList.addAll(
-        _titleSplitCharacters
-            .where((char) => providerTitle.contains(char))
-            .map((char) => providerTitle.split(char)[0]),
-      );
-      for (final title in titlesList) {
-        if (_customIcons.containsKey(title)) {
+      for (final title in _candidates(provider)) {
+        final custom = _customIcons[title];
+        if (custom != null) {
           return getSVGIcon(
-            "assets/custom-icons/icons/${_customIcons[title]!.slug ?? title}.svg",
+            "assets/custom-icons/icons/${custom.slug ?? title}.svg",
             title,
-            _customIcons[title]!.color,
+            custom.color,
             width,
             context,
           );
-        } else if (_simpleIcons.containsKey(title)) {
-          final simpleIconPath = simpleIconAssetStem(
-            title,
-            _simpleIcons[title]!.slug,
-          );
+        }
+        final simple = _simpleIcons[title];
+        if (simple != null) {
           return getSVGIcon(
-            "assets/simple-icons/icons/$simpleIconPath.svg",
+            "assets/simple-icons/icons/${simpleIconAssetStem(title, simple.slug)}.svg",
             title,
-            _simpleIcons[title]!.color,
+            simple.color,
             width,
             context,
           );
         }
       }
-      if (providerTitle.isNotEmpty) {
-        return _fallbackAvatar(provider, width, context);
-      } else {
-        return const SizedBox.shrink();
-      }
+      return _fallbackAvatar(provider, width, context);
     } catch (e, s) {
       Logger(
         "IconUtils",
@@ -240,33 +247,17 @@ class IconUtils {
 
   Future<void> _loadJson() async {
     try {
-      final simpleIconData = await rootBundle.loadString(
-        'assets/simple-icons/_data/simple-icons.json',
-      );
-      final simpleIcons = json.decode(simpleIconData);
-      for (final icon in simpleIcons) {
-        _simpleIcons[icon["title"]
-            .toString()
-            .replaceAll(' ', '')
-            .toLowerCase()] = SimpleIconData(
-          icon["slug"],
-          icon["hex"],
-        );
-      }
-      final customIconData = await rootBundle.loadString(
-        'assets/custom-icons/_data/custom-icons.json',
-      );
-      final customIcons = json.decode(customIconData);
-      for (final icon in customIcons["icons"]) {
-        final titleKey = _getProviderTitle(icon["title"].toString());
-        _customIcons[titleKey] = CustomIconData(icon["slug"], icon["hex"]);
-        if (icon["altNames"] != null) {
-          for (final name in icon["altNames"]) {
-            _customIcons[name.toString().replaceAll(' ', '').toLowerCase()] =
-                CustomIconData(icon["slug"] ?? titleKey, icon["hex"]);
-          }
-        }
-      }
+      final sources = await Future.wait([
+        rootBundle.loadString('assets/simple-icons/_data/simple-icons.json'),
+        rootBundle.loadString('assets/custom-icons/_data/custom-icons.json'),
+      ]);
+      // Several thousand entries: parsing them here would delay first frame.
+      final (simple, custom) = await compute(_parseIcons, (
+        sources[0],
+        sources[1],
+      ));
+      _simpleIcons.addAll(simple);
+      _customIcons.addAll(custom);
     } catch (e, s) {
       Logger("IconUtils").severe("Error loading icons", e, s);
       if (kDebugMode) {
@@ -275,7 +266,31 @@ class IconUtils {
     }
   }
 
-  String _getProviderTitle(String provider) {
+  static (Map<String, SimpleIconData>, Map<String, CustomIconData>) _parseIcons(
+    (String, String) sources,
+  ) {
+    final simple = <String, SimpleIconData>{
+      for (final icon in json.decode(sources.$1))
+        _getProviderTitle(icon["title"].toString()): SimpleIconData(
+          icon["slug"],
+          icon["hex"],
+        ),
+    };
+    final custom = <String, CustomIconData>{};
+    for (final icon in json.decode(sources.$2)["icons"]) {
+      final titleKey = _getProviderTitle(icon["title"].toString());
+      custom[titleKey] = CustomIconData(icon["slug"], icon["hex"]);
+      for (final name in icon["altNames"] ?? const []) {
+        custom[_getProviderTitle(name.toString())] = CustomIconData(
+          icon["slug"] ?? titleKey,
+          icon["hex"],
+        );
+      }
+    }
+    return (simple, custom);
+  }
+
+  static String _getProviderTitle(String provider) {
     return provider.replaceAll(' ', '').toLowerCase();
   }
 }

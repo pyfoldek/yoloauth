@@ -9,28 +9,29 @@ class TextStyles {
   static const String fontPackage = 'ente_components';
 
   static const display1 = TextStyle(
-    fontFamily: outfitFontFamily,
+    // Outfit has no Cyrillic, so large titles use Inter too.
+    fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 32,
-    height: 40 / 32,
-    fontWeight: FontWeight.w600,
+    fontSize: 36,
+    height: 44 / 36,
+    fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
 
   static const display2 = TextStyle(
-    fontFamily: outfitFontFamily,
+    fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 24,
-    height: 32 / 24,
-    fontWeight: FontWeight.w600,
+    fontSize: 30,
+    height: 36 / 30,
+    fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
 
   static const h1 = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 20,
-    height: 28 / 20,
+    fontSize: 24,
+    height: 30 / 24,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
@@ -38,13 +39,22 @@ class TextStyles {
   static const h1Bold = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 20,
-    height: 28 / 20,
+    fontSize: 24,
+    height: 30 / 24,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
 
   static const h2 = TextStyle(
+    fontFamily: fontFamily,
+    package: fontPackage,
+    fontSize: 20,
+    height: 26 / 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
+
+  static const large = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
     fontSize: 18,
@@ -53,20 +63,11 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const large = TextStyle(
-    fontFamily: fontFamily,
-    package: fontPackage,
-    fontSize: 16,
-    height: 20 / 16,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0,
-  );
-
   static const display3 = TextStyle(
     fontFamily: outfitFontFamily,
     package: fontPackage,
-    fontSize: 20,
-    height: 28 / 20,
+    fontSize: 22,
+    height: 28 / 22,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
@@ -74,8 +75,8 @@ class TextStyles {
   static const bodyBold = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 14,
-    height: 20 / 14,
+    fontSize: 16,
+    height: 22 / 16,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
@@ -83,8 +84,8 @@ class TextStyles {
   static const body = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 14,
-    height: 20 / 14,
+    fontSize: 16,
+    height: 22 / 16,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
   );
@@ -92,8 +93,8 @@ class TextStyles {
   static const bodyLink = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 14,
-    height: 20 / 14,
+    fontSize: 16,
+    height: 22 / 16,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
     decoration: TextDecoration.underline,
@@ -102,8 +103,8 @@ class TextStyles {
   static const mini = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 12,
-    height: 16 / 12,
+    fontSize: 13.5,
+    height: 18 / 13.5,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
   );
@@ -111,8 +112,8 @@ class TextStyles {
   static const tiny = TextStyle(
     fontFamily: fontFamily,
     package: fontPackage,
-    fontSize: 10,
-    height: 12 / 10,
+    fontSize: 11,
+    height: 14 / 11,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
   );

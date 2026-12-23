@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:ente_auth/models/code.dart';
-import 'package:ente_auth/services/preference_service.dart';
 import 'package:ente_auth/store/code_store.dart';
 import 'package:ente_auth/ui/code_widget.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +32,7 @@ class _ReorderCodesPageState extends State<ReorderCodesPage> {
   @override
   Widget build(BuildContext context) {
     final colors = context.componentColors;
-    final isCompactMode = PreferenceService.instance.isCompactMode();
+    final isCompactMode = YoloSettings.instance.layout == CodeLayout.compact;
 
     return Semantics(
       container: true,

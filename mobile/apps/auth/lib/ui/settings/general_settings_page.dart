@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:ente_auth/app/view/app.dart';
-import 'package:ente_auth/events/icons_changed_event.dart';
 import 'package:ente_auth/locale.dart';
 import 'package:ente_auth/services/preference_service.dart';
 import 'package:ente_auth/ui/settings/app_icon_selection_screen.dart';
@@ -9,9 +8,9 @@ import 'package:ente_auth/ui/settings/components/auth_settings_navigation.dart';
 import 'package:ente_auth/ui/settings/components/auth_settings_page_scaffold.dart';
 import 'package:ente_auth/ui/settings/language_picker.dart';
 import 'package:ente_auth/utils/toast_util.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
+import 'package:ente_auth/yolo/yolo_strings.dart';
 import 'package:ente_components/ente_components.dart';
-import 'package:ente_events/event_bus.dart';
-import 'package:ente_logging/logging.dart';
 import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
@@ -46,34 +45,14 @@ class GeneralSettingsPage extends StatelessWidget {
           dividerPadding: const EdgeInsets.only(left: Spacing.lg),
           items: [
             _toggleItem(
-              title: l10n.showLargeIcons,
-              value: PreferenceService.instance.shouldShowLargeIcons,
-              onChanged: () => PreferenceService.instance.setShowLargeIcons(
-                !PreferenceService.instance.shouldShowLargeIcons(),
+              title: yolo(
+                context,
+                'Копировать следующий код, если текущий истекает',
+                'Copy the next code when the current one is expiring',
               ),
-            ),
-            _toggleItem(
-              title: l10n.compactMode,
-              value: PreferenceService.instance.isCompactMode,
-              onChanged: () async {
-                await PreferenceService.instance.setCompactMode(
-                  !PreferenceService.instance.isCompactMode(),
-                );
-                Bus.instance.fire(IconsChangedEvent());
-              },
-            ),
-            _toggleItem(
-              title: l10n.shouldHideCode,
-              value: PreferenceService.instance.shouldHideCodes,
-              onChanged: () async {
-                await PreferenceService.instance.setHideCodes(
-                  !PreferenceService.instance.shouldHideCodes(),
-                );
-                if (PreferenceService.instance.shouldHideCodes() &&
-                    context.mounted) {
-                  showToast(context, l10n.doubleTapToViewHiddenCode);
-                }
-              },
+              value: () => YoloSettings.instance.smartCopy,
+              onChanged: () async => YoloSettings.instance.smartCopy =
+                  !YoloSettings.instance.smartCopy,
             ),
             _toggleItem(
               title: l10n.focusOnSearchBar,
@@ -114,13 +93,6 @@ class GeneralSettingsPage extends StatelessWidget {
                   }
                 },
               ),
-            _toggleItem(
-              title: l10n.crashAndErrorReporting,
-              value: SuperLogging.shouldReportErrors,
-              onChanged: () => SuperLogging.setShouldReportErrors(
-                !SuperLogging.shouldReportErrors(),
-              ),
-            ),
           ],
         ),
       ],
@@ -134,6 +106,7 @@ class GeneralSettingsPage extends StatelessWidget {
   }) {
     return SettingsItem(
       title: title,
+      titleMaxLines: 3,
       showChevron: false,
       trailing: ToggleSwitchComponent.async(value: value, onChanged: onChanged),
     );

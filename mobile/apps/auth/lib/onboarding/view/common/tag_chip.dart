@@ -36,8 +36,9 @@ class _TagChipState extends State<TagChip> {
     final colorScheme = getEnteColorScheme(context);
     final textTheme = getEnteTextTheme(context);
     final isSelected = widget.state == TagChipState.selected;
-    final textColor = isSelected ? Colors.white : colorScheme.textBase;
-    final focusBorderColor = isSelected ? Colors.white : colorScheme.primary700;
+    final onSelected = Theme.of(context).colorScheme.onPrimary;
+    final textColor = isSelected ? onSelected : colorScheme.textBase;
+    final focusBorderColor = isSelected ? onSelected : colorScheme.primary700;
 
     return FocusableActionDetector(
       enabled: widget.onTap != null,
@@ -67,12 +68,12 @@ class _TagChipState extends State<TagChip> {
           button: widget.onTap != null,
           selected: isSelected,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 44),
             decoration: BoxDecoration(
               color: isSelected
                   ? colorScheme.primary700
                   : colorScheme.fillFaint,
-              borderRadius: const BorderRadius.all(Radius.circular(24.0)),
+              borderRadius: YoloStyle.radius(18),
               border: Border.all(
                 color: _hasFocus ? focusBorderColor : Colors.transparent,
               ),
@@ -101,14 +102,18 @@ class _TagChipState extends State<TagChip> {
                       if (widget.label.isNotEmpty)
                         Text(
                           widget.label,
-                          style: textTheme.small.copyWith(color: textColor),
+                          style: textTheme.body.copyWith(
+                            color: textColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                     ],
                   ),
                 ),
                 if (isSelected && widget.action == TagChipAction.check) ...[
                   const SizedBox(width: 16),
-                  const Icon(Icons.check, size: 16, color: Colors.white),
+                  Icon(Icons.check, size: 16, color: onSelected),
                   const SizedBox(width: 16),
                 ] else if (isSelected &&
                     widget.action == TagChipAction.menu) ...[
@@ -121,10 +126,10 @@ class _TagChipState extends State<TagChip> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _showTagActions(context),
-                        child: const Icon(
+                        child: Icon(
                           Icons.more_horiz,
                           size: IconSizes.small,
-                          color: Colors.white,
+                          color: onSelected,
                         ),
                       ),
                     ),

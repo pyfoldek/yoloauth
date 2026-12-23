@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="yolo_icon_default">#6750A4</color>
+    <color name="yolo_icon_light">#F6EDFF</color>
+    <color name="yolo_icon_dark">#141218</color>
+    <color name="yolo_icon_og">#FF8A65</color>
+    <color name="yolo_splash">#FEF7FF</color>
+    <color name="yolo_splash_mark">#6750A4</color>
+</resources>

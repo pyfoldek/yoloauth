@@ -1,10 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:clipboard/clipboard.dart';
 import 'package:ente_auth/core/configuration.dart';
-import 'package:ente_auth/ente_theme_data.dart';
 import 'package:ente_auth/events/multi_select_action_requested_event.dart';
 import 'package:ente_auth/models/code.dart';
 import 'package:ente_auth/onboarding/view/setup_enter_secret_key_page.dart';
@@ -12,7 +9,6 @@ import 'package:ente_auth/services/local_backup_service.dart';
 import 'package:ente_auth/services/preference_service.dart';
 import 'package:ente_auth/store/code_display_store.dart';
 import 'package:ente_auth/store/code_store.dart';
-import 'package:ente_auth/theme/ente_theme.dart';
 import 'package:ente_auth/ui/code_timer_progress.dart';
 import 'package:ente_auth/ui/code_widget_layout_utils.dart';
 import 'package:ente_auth/ui/components/auth_qr_dialog.dart';
@@ -23,6 +19,12 @@ import 'package:ente_auth/ui/utils/icon_utils.dart';
 import 'package:ente_auth/utils/dialog_util.dart';
 import 'package:ente_auth/utils/toast_util.dart';
 import 'package:ente_auth/utils/totp_util.dart';
+import 'package:ente_auth/yolo/code_clock.dart';
+import 'package:ente_auth/yolo/hidden_codes.dart';
+import 'package:ente_auth/yolo/ui/pressable.dart';
+import 'package:ente_auth/yolo/yolo_device.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
+import 'package:ente_auth/yolo/yolo_strings.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_events/event_bus.dart';
 import 'package:ente_lock_screen/local_authentication_service.dart';
@@ -30,8 +32,8 @@ import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_context_menu/flutter_context_menu.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:logging/logging.dart';
 import 'package:move_to_background/move_to_background.dart';
 
@@ -60,61 +62,67 @@ class CodeWidget extends StatefulWidget {
 }
 
 class _CodeWidgetState extends State<CodeWidget> {
-  Timer? _everySecondTimer;
   final ValueNotifier<String> _currentCode = ValueNotifier<String>("");
   final ValueNotifier<String> _nextCode = ValueNotifier<String>("");
+  final ValueNotifier<bool> _isExpiring = ValueNotifier<bool>(false);
   final Logger logger = Logger("_CodeWidgetState");
-  bool _isInitialized = false;
-  late bool hasConfiguredAccount;
-  late bool _shouldShowLargeIcon;
-  late bool _hideCode;
+  final _clock = CodeClock.instance;
+  final _yolo = YoloSettings.instance;
+  final bool hasConfiguredAccount = Configuration.instance
+      .hasConfiguredAccount();
+  bool _hideCode = false;
   bool isMaskingEnabled = false;
   int _codeTimeStep = -1;
-  int lastRefreshTime = 0;
   bool ignorePin = false;
-  // Cached localization string to avoid BuildContext access in async callbacks
-  String _errorText = 'Error';
-  bool _isFocused = false;
+
+  bool get _hasTimer => widget.code.type.isTOTPCompatible;
+
+  bool get _isTile => !widget.isReordering && _yolo.layout == CodeLayout.tiles;
 
   @override
   void initState() {
     super.initState();
     isMaskingEnabled = PreferenceService.instance.shouldHideCodes();
-
     _hideCode = isMaskingEnabled;
-    _everySecondTimer = Timer.periodic(const Duration(milliseconds: 500), (
-      Timer t,
-    ) {
-      if (!mounted) return;
-      int newStep = 0;
-      int epochSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      if (widget.code.type != Type.hotp) {
-        newStep = ((epochSeconds.round()) ~/ widget.code.period).floor();
-      } else {
-        newStep = widget.code.counter;
-      }
-      if (_codeTimeStep != newStep ||
-          epochSeconds - lastRefreshTime > widget.code.period) {
-        String newCode = _getCurrentOTP();
-        if (newCode != _currentCode.value && mounted) {
-          _currentCode.value = newCode;
-          if (widget.code.type.isTOTPCompatible) {
-            _nextCode.value = _getNextTotp();
-          }
-          _codeTimeStep = newStep;
-          lastRefreshTime = epochSeconds;
-        }
-      }
-    });
-    hasConfiguredAccount = Configuration.instance.hasConfiguredAccount();
+    if (_hasTimer && widget.code.period > 0) _clock.addListener(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refreshCode();
   }
 
   @override
   void dispose() {
-    _everySecondTimer?.cancel();
+    _clock.removeListener(_onTick);
     _currentCode.dispose();
     _nextCode.dispose();
+    _isExpiring.dispose();
     super.dispose();
+  }
+
+  void _onTick() {
+    final now = _clock.now;
+    _isExpiring.value =
+        CodeClock.remainingAt(now, widget.code.period) <=
+        CodeTimerPainter.urgentMs;
+    // A code changes once per period, so it is worked out only then.
+    if (CodeClock.stepAt(now, widget.code.period) != _codeTimeStep) {
+      _refreshCode();
+    }
+  }
+
+  void _refreshCode() {
+    if (_hasTimer && widget.code.period > 0) {
+      final now = _clock.now;
+      _codeTimeStep = CodeClock.stepAt(now, widget.code.period);
+      _isExpiring.value =
+          CodeClock.remainingAt(now, widget.code.period) <=
+          CodeTimerPainter.urgentMs;
+      _nextCode.value = _getNextTotp();
+    }
+    _currentCode.value = _getCurrentOTP();
   }
 
   @override
@@ -124,258 +132,41 @@ class _CodeWidgetState extends State<CodeWidget> {
       isMaskingEnabled = PreferenceService.instance.shouldHideCodes();
       _hideCode = isMaskingEnabled;
     }
-    _shouldShowLargeIcon = PreferenceService.instance.shouldShowLargeIcons();
-    if (!_isInitialized) {
-      _currentCode.value = _getCurrentOTP();
-      if (widget.code.type.isTOTPCompatible) {
-        _nextCode.value = _getNextTotp();
-      }
-      _isInitialized = true;
-    }
     final l10n = context.strings;
-    _errorText = l10n.error;
-
-    Widget getCardContents(
-      StringsLocalizations l10n, {
-      required bool isSelected,
-    }) {
-      final colorScheme = getEnteColorScheme(context);
-      final isSelectionActive =
-          CodeDisplayStore.instance.isSelectionModeActive.value;
-
-      return Stack(
-        children: [
-          if (!ignorePin && widget.code.isPinned)
-            Align(
-              alignment: Alignment.topRight,
-              child: CustomPaint(
-                painter: PinBgPainter(color: colorScheme.pinnedBgColor),
-                size: widget.isCompactMode
-                    ? const Size(24, 24)
-                    : const Size(39, 39),
-              ),
-            ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (widget.code.type.isTOTPCompatible)
-                SizedBox(
-                  height: widget.isCompactMode ? 1 : 3,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeIn,
-                    switchOutCurve: Curves.easeOut,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: isSelectionActive
-                        ? const SizedBox.shrink()
-                        : CodeTimerProgress(
-                            key: ValueKey('period_${widget.code.period}'),
-                            period: widget.code.period,
-                            isCompactMode: widget.isCompactMode,
-                            timeOffsetInMilliseconds: PreferenceService.instance
-                                .timeOffsetInMilliSeconds(),
-                          ),
-                  ),
-                ),
-              widget.isCompactMode
-                  ? const SizedBox(height: 4)
-                  : const SizedBox(height: 28),
-              Row(
-                children: [
-                  _shouldShowLargeIcon ? _getIcon() : const SizedBox.shrink(),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _getTopRow(isSelected: isSelected),
-                        widget.isCompactMode
-                            ? const SizedBox.shrink()
-                            : const SizedBox(height: 4),
-                        _getBottomRow(l10n),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              widget.isCompactMode
-                  ? const SizedBox(height: 4)
-                  : const SizedBox(height: 32),
-            ],
+    final Widget card = ValueListenableBuilder<Set<String>>(
+      valueListenable: CodeDisplayStore.instance.selectedCodeIds,
+      builder: (context, selectedIds, _) {
+        final content = _buildCard(
+          l10n,
+          isSelected: selectedIds.contains(widget.code.selectionKey),
+        );
+        if (!PlatformDetector.isDesktop()) return content;
+        return ContextMenuRegion(
+          contextMenu: ContextMenu(
+            entries: _buildContextMenuEntries(context, l10n, selectedIds),
+            padding: const EdgeInsets.all(8.0),
           ),
-          if (!ignorePin && widget.code.isPinned) ...[
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: widget.isCompactMode
-                    ? const EdgeInsets.only(right: 4, top: 4)
-                    : const EdgeInsets.only(right: 6, top: 6),
-                child: SvgPicture.asset(
-                  "assets/svg/pin-card.svg",
-                  width: widget.isCompactMode ? 8 : null,
-                  height: widget.isCompactMode ? 8 : null,
-                ),
-              ),
-            ),
-          ],
-        ],
-      );
-    }
-
-    Widget clippedCard(StringsLocalizations l10n) {
-      final colorScheme = getEnteColorScheme(context);
-
-      return ValueListenableBuilder<Set<String>>(
-        valueListenable: CodeDisplayStore.instance.selectedCodeIds,
-        builder: (context, selectedIds, child) {
-          final isSelected = selectedIds.contains(widget.code.selectionKey);
-
-          return Stack(
-            children: [
-              Actions(
-                actions: {
-                  CopyIntent: CallbackAction<CopyIntent>(
-                    onInvoke: (intent) => _copyCurrentOTPToClipboard(),
-                  ),
-                  CopyNextIntent: CallbackAction<CopyNextIntent>(
-                    onInvoke: (intent) {
-                      if (!widget.code.type.isTOTPCompatible) {
-                        showToast(context, context.strings.notSupportedForHOTP);
-                        return null;
-                      }
-                      _copyNextToClipboard();
-                      return null;
-                    },
-                  ),
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeInOut,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: isSelected
-                        ? colorScheme.primary400.withValues(alpha: 0.10)
-                        : Theme.of(context).colorScheme.codeCardBackgroundColor,
-                    boxShadow: (widget.code.isPinned && !isSelected)
-                        ? colorScheme.pinnedCardBoxShadow
-                        : [],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        focusNode: widget.focusNode,
-                        customBorder: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        // InkWell handles focus natively.
-                        canRequestFocus: true,
-                        onFocusChange: (hasFocus) {
-                          if (_isFocused != hasFocus) {
-                            setState(() {
-                              _isFocused = hasFocus;
-                            });
-                          }
-                        },
-                        onTap: () {
-                          final store = CodeDisplayStore.instance;
-                          if (store.isSelectionModeActive.value) {
-                            store.toggleSelection(widget.code.selectionKey);
-                          } else {
-                            _copyCurrentOTPToClipboard();
-                          }
-                        },
-                        onDoubleTap: isMaskingEnabled
-                            ? () {
-                                setState(() {
-                                  _hideCode = !_hideCode;
-                                });
-                              }
-                            : null,
-                        onLongPress: widget.isReordering
-                            ? null
-                            : () {
-                                CodeDisplayStore.instance.toggleSelection(
-                                  widget.code.selectionKey,
-                                );
-                              },
-                        child: getCardContents(l10n, isSelected: isSelected),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: true,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeInOut,
-                    opacity: isSelected ? 1 : 0,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: colorScheme.primary400,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    }
-
-    final bool isIOS = !kIsWeb && Platform.isIOS;
-    final Widget content = Container(
-      margin: widget.isCompactMode
-          ? const EdgeInsets.only(left: 16, right: 16, bottom: 6, top: 6)
-          : const EdgeInsets.only(left: 16, right: 16, bottom: 8, top: 8),
-      child: Builder(
-        builder: (context) {
-          if (PlatformDetector.isDesktop()) {
-            return ValueListenableBuilder<Set<String>>(
-              valueListenable: CodeDisplayStore.instance.selectedCodeIds,
-              builder: (context, selectedIds, _) {
-                final menuEntries = _buildContextMenuEntries(
-                  context,
-                  l10n,
-                  selectedIds,
-                );
-
-                return ContextMenuRegion(
-                  contextMenu: ContextMenu(
-                    entries: menuEntries,
-                    padding: const EdgeInsets.all(8.0),
-                  ),
-                  child: clippedCard(l10n),
-                );
-              },
-            );
-          }
-
-          return clippedCard(l10n);
-        },
-      ),
+          child: content,
+        );
+      },
     );
-    final Widget scaledContent;
-    if (isIOS) {
-      final double scale = capCodeWidgetTextScaleForIOS(
+
+    Widget content = Padding(
+      padding: _isTile
+          ? const EdgeInsets.all(4)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: card,
+    );
+    if (!kIsWeb && Platform.isIOS) {
+      final scale = capCodeWidgetTextScaleForIOS(
         MediaQuery.textScalerOf(context).scale(1.0),
       );
-      scaledContent = MediaQuery(
+      content = MediaQuery(
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: TextScaler.linear(scale)),
         child: content,
       );
-    } else {
-      scaledContent = content;
     }
 
     return Semantics(
@@ -385,237 +176,438 @@ class _CodeWidgetState extends State<CodeWidget> {
         widget.code.issuer,
         widget.code.account,
       ].where((value) => value.isNotEmpty).join(', '),
-      child: scaledContent,
+      child: content,
     );
   }
 
-  Widget _getBottomRow(StringsLocalizations l10n) {
-    return Container(
-      padding: const EdgeInsets.only(left: 16, right: 16),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: ValueListenableBuilder<String>(
-                valueListenable: _currentCode,
-                builder: (context, value, child) {
-                  final code = _getFormattedCode(value);
-                  final style = TextStyle(
-                    fontSize: widget.isCompactMode ? 14 : 24,
-                  );
-                  return Material(
-                    type: MaterialType.transparency,
-                    child: AutoSizeText(
-                      code,
-                      style: style,
-                      maxLines: 1,
-                      textDirection: TextDirection.ltr,
-                      overflowReplacement: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          code,
-                          style: style,
-                          maxLines: 1,
-                          textDirection: TextDirection.ltr,
-                        ),
+  Color _cardColor(ColorScheme scheme, bool isSelected) {
+    if (isSelected) return scheme.primaryContainer;
+    final brand = _yolo.brandCards
+        ? IconUtils.instance.brandColor(_iconName)
+        : null;
+    if (brand == null) return scheme.surfaceContainer;
+    return Color.alphaBlend(
+      brand.withValues(alpha: 0.13),
+      scheme.surfaceContainer,
+    );
+  }
+
+  Widget _buildCard(StringsLocalizations l10n, {required bool isSelected}) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = YoloStyle.radius(widget.isCompactMode ? 24 : 30);
+    final fills = _hasTimer && _yolo.timerStyle == TimerStyle.fill;
+    return Actions(
+      actions: {
+        CopyIntent: CallbackAction<CopyIntent>(
+          onInvoke: (intent) => _copyCurrentOTPToClipboard(),
+        ),
+        CopyNextIntent: CallbackAction<CopyNextIntent>(
+          onInvoke: (intent) {
+            if (!_hasTimer) {
+              showToast(context, context.strings.notSupportedForHOTP);
+              return null;
+            }
+            _copyNextToClipboard();
+            return null;
+          },
+        ),
+      },
+      child: Pressable(
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: _cardColor(scheme, isSelected)),
+          duration: const Duration(milliseconds: 180),
+          builder: (context, color, child) => Material(
+            color: color,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+          child: Stack(
+            children: [
+              if (fills)
+                Positioned.fill(
+                  child: CodeTimerProgress(
+                    period: widget.code.period,
+                    style: TimerStyle.fill,
+                  ),
+                ),
+              InkWell(
+                focusNode: widget.focusNode,
+                onTap: _onTap,
+                onDoubleTap: isMaskingEnabled
+                    ? () => setState(() => _hideCode = !_hideCode)
+                    : null,
+                onLongPress: widget.isReordering
+                    ? null
+                    : () => CodeDisplayStore.instance.toggleSelection(
+                        widget.code.selectionKey,
                       ),
-                    ),
-                  );
-                },
+                child: _isTile
+                    ? _tileContents(isSelected)
+                    : widget.isCompactMode
+                    ? _compactContents(l10n, isSelected)
+                    : _cardContents(l10n, isSelected),
               ),
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
-              child: widget.code.type.isTOTPCompatible
-                  ? FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _getNextColumn(l10n),
-                    )
-                  : _getNextColumn(l10n),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _getNextColumn(StringsLocalizations l10n) {
-    return widget.code.type.isTOTPCompatible
-        ? IgnorePointer(
-            ignoring: CodeDisplayStore.instance.isSelectionModeActive.value,
-            child: GestureDetector(
-              onTap: () {
-                _copyNextToClipboard();
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    l10n.nextTotpTitle,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  ValueListenableBuilder<String>(
-                    valueListenable: _nextCode,
-                    builder: (context, value, child) {
-                      return Material(
-                        type: MaterialType.transparency,
-                        child: Text(
-                          _getFormattedCode(value),
-                          style: TextStyle(
-                            fontSize: widget.isCompactMode ? 12 : 18,
-                            color: Colors.grey,
-                          ),
-                          textDirection: TextDirection.ltr,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          )
-        : IgnorePointer(
-            ignoring: CodeDisplayStore.instance.isSelectionModeActive.value,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    l10n.nextTotpTitle,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                InkWell(
-                  onTap: _onNextHotpTapped,
-                  child: const Icon(
-                    Icons.forward_outlined,
-                    size: 32,
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-          );
+  void _onTap() {
+    final store = CodeDisplayStore.instance;
+    if (store.isSelectionModeActive.value) {
+      store.toggleSelection(widget.code.selectionKey);
+    } else {
+      _copyCurrentOTPToClipboard();
+    }
   }
 
-  Widget _getTopRow({required bool isSelected}) {
-    final colorScheme = getEnteColorScheme(context);
-    final bool isCompactMode = widget.isCompactMode;
-    final double indicatorSize = isCompactMode ? 16 : 20;
-    const double indicatorPadding = 4;
-    final double indicatorSlotWidth = indicatorSize + indicatorPadding;
-
+  Widget _cardContents(StringsLocalizations l10n, bool isSelected) {
+    final hasBar = _hasTimer && _yolo.timerStyle == TimerStyle.bar;
+    final vertical = 7 + YoloStyle.rowPadding * 0.7;
     return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.fromLTRB(16, vertical, 16, vertical),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeInOut,
-                      width: isSelected ? indicatorSlotWidth : 0,
-                      alignment: Alignment.centerLeft,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        switchInCurve: Curves.easeIn,
-                        switchOutCurve: Curves.easeOut,
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: ScaleTransition(
-                            scale: animation,
-                            child: child,
-                          ),
-                        ),
-                        child: isSelected
-                            ? Align(
-                                key: const ValueKey('selected-indicator'),
-                                alignment: Alignment.centerLeft,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: indicatorPadding,
-                                  ),
-                                  child: SizedBox(
-                                    width: indicatorSize,
-                                    height: indicatorSize,
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.circle,
-                                          color: colorScheme.primary400,
-                                          size: indicatorSize,
-                                        ),
-                                        Icon(
-                                          Icons.check,
-                                          color: Colors.white,
-                                          size: isCompactMode ? 8 : 12,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        safeDecode(widget.code.issuer).trim(),
-                        style: isCompactMode
-                            ? Theme.of(context).textTheme.bodyMedium
-                            : Theme.of(context).textTheme.titleLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                if (!isCompactMode) const SizedBox(height: 2),
-                Text(
-                  safeDecode(widget.code.account).trim(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: isCompactMode ? 12 : 12,
-                    color: Colors.grey,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              (widget.code.hasSynced != null && widget.code.hasSynced!) ||
-                      !hasConfiguredAccount
-                  ? const SizedBox.shrink()
-                  : const Icon(
-                      Icons.sync_disabled,
-                      size: 20,
-                      color: Colors.amber,
-                    ),
-              const SizedBox(width: 12),
-              _shouldShowLargeIcon ? const SizedBox.shrink() : _getIcon(),
+              _iconTile(52, isSelected),
+              const SizedBox(width: 14),
+              Expanded(child: _names()),
+              if (_hasTimer && _yolo.timerStyle == TimerStyle.ring) ...[
+                const SizedBox(width: 12),
+                CodeTimerProgress(period: widget.code.period, size: 46),
+              ],
             ],
           ),
+          SizedBox(height: vertical - 2),
+          _digitsRow(l10n, 38),
+          if (hasBar) ...[
+            const SizedBox(height: 10),
+            CodeTimerProgress(
+              period: widget.code.period,
+              style: TimerStyle.bar,
+              size: 8,
+            ),
+          ],
         ],
       ),
     );
   }
+
+  Widget _compactContents(StringsLocalizations l10n, bool isSelected) {
+    final hasBar = _hasTimer && _yolo.timerStyle == TimerStyle.bar;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        YoloStyle.rowPadding - 1,
+        14,
+        YoloStyle.rowPadding - 1,
+      ),
+      child: Row(
+        children: [
+          _iconTile(46, isSelected),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _names(oneLine: true),
+                _digitsRow(l10n, 26),
+                if (hasBar) ...[
+                  const SizedBox(height: 4),
+                  CodeTimerProgress(
+                    period: widget.code.period,
+                    style: TimerStyle.bar,
+                    size: 5,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_hasTimer && _yolo.timerStyle == TimerStyle.ring) ...[
+            const SizedBox(width: 12),
+            CodeTimerProgress(period: widget.code.period, size: 38),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tileContents(bool isSelected) {
+    final hasBar = _hasTimer && _yolo.timerStyle == TimerStyle.bar;
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _iconTile(48, isSelected),
+              if (!_hasTimer)
+                _nextHotpButton()
+              else if (_yolo.timerStyle == TimerStyle.ring)
+                CodeTimerProgress(period: widget.code.period, size: 42),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _names(),
+          const SizedBox(height: 6),
+          _digits(32),
+          if (hasBar) ...[
+            const SizedBox(height: 8),
+            CodeTimerProgress(
+              period: widget.code.period,
+              style: TimerStyle.bar,
+              size: 6,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _iconTile(double size, bool isSelected) {
+    final scheme = Theme.of(context).colorScheme;
+    final name = _iconName;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isSelected ? scheme.primary : scheme.surfaceContainerHighest,
+        borderRadius: YoloStyle.radius(size * 0.36),
+      ),
+      child: isSelected
+          ? Icon(
+              Icons.check_rounded,
+              color: scheme.onPrimary,
+              size: size * 0.55,
+            )
+          : name.isEmpty
+          ? Icon(Icons.key_rounded, color: scheme.primary, size: size * 0.5)
+          : IconUtils.instance.getIcon(context, name, width: size * 0.54),
+    );
+  }
+
+  Widget _names({bool oneLine = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final issuer = safeDecode(widget.code.issuer).trim();
+    final account = safeDecode(widget.code.account).trim();
+    final title = issuer.isEmpty ? account : issuer;
+    final subtitle = issuer.isEmpty ? '' : account;
+    final subtitleStyle = TextStyles.mini.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final titleRow = Row(
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            style: TextStyles.large.copyWith(
+              color: scheme.onSurface,
+              fontSize: oneLine ? 15 : 18,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (!ignorePin && widget.code.isPinned)
+          _badge(Icons.push_pin_rounded, scheme.primary),
+        if (HiddenCodes.instance.isHidden(widget.code))
+          _badge(Icons.visibility_off_rounded, scheme.primary),
+        if (hasConfiguredAccount && widget.code.hasSynced != true)
+          _badge(Icons.cloud_off_rounded, scheme.tertiary),
+        if (oneLine && subtitle.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              subtitle,
+              style: subtitleStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
+    );
+    if (oneLine || subtitle.isEmpty) return titleRow;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        titleRow,
+        const SizedBox(height: 1),
+        Text(
+          subtitle,
+          style: subtitleStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+
+  Widget _badge(IconData icon, Color color) => Padding(
+    padding: const EdgeInsets.only(left: 5),
+    child: Icon(icon, size: 16, color: color),
+  );
+
+  Widget _digitsRow(StringsLocalizations l10n, double size) {
+    final showsNext = !_hasTimer || _yolo.showNextCode;
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: _digits(size)),
+          if (showsNext) ...[
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: _hasTimer
+                  ? FittedBox(fit: BoxFit.scaleDown, child: _nextCodePill(l10n))
+                  : _nextHotp(l10n),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _digits(double size) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_currentCode, _isExpiring]),
+      builder: (context, _) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [...previous, ?current],
+          ),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.35),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: Text(
+            _getFormattedCode(_currentCode.value),
+            key: ValueKey(_currentCode.value),
+            maxLines: 1,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: size * _yolo.digitScale,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: _hasTimer && _isExpiring.value
+                  ? scheme.error
+                  : scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _nextCodePill(StringsLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      ignoring: CodeDisplayStore.instance.isSelectionModeActive.value,
+      child: Semantics(
+        button: true,
+        label: l10n.nextTotpTitle,
+        child: Material(
+          color: scheme.onSurface.withValues(alpha: 0.07),
+          borderRadius: YoloStyle.radius(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _copyNextToClipboard,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.east_rounded,
+                    size: 15,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _nextCode,
+                    builder: (context, value, _) => Text(
+                      _getFormattedCode(value),
+                      maxLines: 1,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: widget.isCompactMode ? 13 : 16,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _nextHotp(StringsLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            l10n.nextTotpTitle,
+            style: TextStyles.mini.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        _nextHotpButton(),
+      ],
+    );
+  }
+
+  Widget _nextHotpButton() => IgnorePointer(
+    ignoring: CodeDisplayStore.instance.isSelectionModeActive.value,
+    child: InkWell(
+      onTap: _onNextHotpTapped,
+      customBorder: const CircleBorder(),
+      child: Icon(
+        Icons.forward_outlined,
+        size: 32,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+
+  String get _iconName => safeDecode(
+    widget.code.display.isCustomIcon
+        ? widget.code.display.iconID
+        : widget.code.issuer,
+  ).trim();
 
   List<ContextMenuEntry> _buildContextMenuEntries(
     BuildContext context,
@@ -850,32 +842,29 @@ class _CodeWidgetState extends State<CodeWidget> {
     Bus.instance.fire(MultiSelectActionRequestedEvent(action));
   }
 
-  Widget _getIcon() {
-    final String iconData;
-    if (widget.code.display.isCustomIcon) {
-      iconData = widget.code.display.iconID;
-    } else {
-      iconData = widget.code.issuer;
-    }
-    return Padding(
-      padding: _shouldShowLargeIcon
-          ? EdgeInsets.only(left: widget.isCompactMode ? 12 : 16)
-          : const EdgeInsets.all(0),
-      child: IconUtils.instance.getIcon(
-        context,
-        safeDecode(iconData).trim(),
-        width: widget.isCompactMode
-            ? (_shouldShowLargeIcon ? 32 : 24)
-            : (_shouldShowLargeIcon ? 42 : 24),
-      ),
-    );
-  }
+  /// Too little time to switch apps and paste the current code.
+  static const _smartCopyMs = 3000;
 
   void _copyCurrentOTPToClipboard() {
-    _copyToClipboard(
-      _getCurrentOTP(),
-      confirmationMessage: context.strings.copiedToClipboard,
-    );
+    final expiresNow =
+        _hasTimer &&
+        _yolo.smartCopy &&
+        CodeClock.remainingAt(_clock.now, widget.code.period) <= _smartCopyMs;
+    if (expiresNow) {
+      _copyToClipboard(
+        _getNextTotp(),
+        confirmationMessage: yolo(
+          context,
+          'Код истекает — скопирован следующий',
+          'Code is expiring — copied the next one',
+        ),
+      );
+    } else {
+      _copyToClipboard(
+        _getCurrentOTP(),
+        confirmationMessage: context.strings.copiedToClipboard,
+      );
+    }
     _updateCodeMetadata().ignore();
   }
 
@@ -924,7 +913,8 @@ class _CodeWidgetState extends State<CodeWidget> {
     final shouldMinimizeOnCopy = PreferenceService.instance
         .shouldMinimizeOnCopy();
 
-    await FlutterClipboard.copy(content);
+    HapticFeedback.lightImpact().ignore();
+    await YoloDevice.instance.copyCode(content);
     if (!mounted) return;
     showToast(context, confirmationMessage);
     if (Platform.isAndroid && shouldMinimizeOnCopy) {
@@ -989,7 +979,7 @@ class _CodeWidgetState extends State<CodeWidget> {
           data: qrData,
           title: widget.code.issuer,
           subtitle: widget.code.account,
-          shareFileName: 'ente_auth_qr_${widget.code.account}.png',
+          shareFileName: 'yoloauth_qr_${widget.code.account}.png',
           shareText: 'QR code for ${widget.code.account}',
           dialogTitle: dialogContext.strings.qrCode,
           shareButtonText: dialogContext.strings.share,
@@ -1152,7 +1142,7 @@ class _CodeWidgetState extends State<CodeWidget> {
     try {
       return getOTP(widget.code);
     } catch (e) {
-      return _errorText;
+      return context.strings.error;
     }
   }
 
@@ -1161,7 +1151,7 @@ class _CodeWidgetState extends State<CodeWidget> {
       assert(widget.code.type.isTOTPCompatible);
       return getNextTotp(widget.code);
     } catch (e) {
-      return _errorText;
+      return context.strings.error;
     }
   }
 
@@ -1181,38 +1171,5 @@ class _CodeWidgetState extends State<CodeWidget> {
       default:
         return code;
     }
-  }
-}
-
-class PinBgPainter extends CustomPainter {
-  final Color color;
-  final PaintingStyle paintingStyle;
-
-  PinBgPainter({
-    this.color = Colors.black,
-    this.paintingStyle = PaintingStyle.fill,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    Paint paint = Paint()
-      ..color = color
-      ..style = paintingStyle;
-
-    canvas.drawPath(getTrianglePath(size.width, size.height), paint);
-  }
-
-  Path getTrianglePath(double x, double y) {
-    return Path()
-      ..moveTo(0, 0)
-      ..lineTo(x, 0)
-      ..lineTo(x, y)
-      ..lineTo(0, 0);
-  }
-
-  @override
-  bool shouldRepaint(PinBgPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.paintingStyle != paintingStyle;
   }
 }

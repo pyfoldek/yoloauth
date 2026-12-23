@@ -327,7 +327,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       tester.getSize(find.byKey(const ValueKey("filter-chip-surface"))).width,
-      lessThan(100),
+      lessThan(112),
     );
   });
 }

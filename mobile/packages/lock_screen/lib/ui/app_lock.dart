@@ -184,6 +184,8 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
     );
   }
 
+  bool get isLocked => this._isLocked;
+
   void didUnlock([Object? args]) {
     this.widget.onUnlock?.call();
     if (this._didUnlockForAppLaunch) {

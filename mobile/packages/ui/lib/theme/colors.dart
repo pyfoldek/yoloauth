@@ -140,7 +140,7 @@ class EnteColorScheme extends ThemeExtension<EnteColorScheme> {
   final Color golden700;
   final Color golden500;
 
-  bool get isLightTheme => backgroundBase == backgroundBaseLight;
+  bool get isLightTheme => backgroundBase.computeLuminance() > 0.5;
 
   const EnteColorScheme(
     this.backgroundBase,
@@ -213,6 +213,68 @@ class EnteColorScheme extends ThemeExtension<EnteColorScheme> {
     this.golden700 = _golden700,
     this.golden500 = _golden500,
   });
+
+  /// Derives the shared UI colours from a Material 3 [ColorScheme].
+  factory EnteColorScheme.fromScheme(ColorScheme s) {
+    final dark = s.brightness == Brightness.dark;
+    final ink = s.onSurface;
+    Color press(Color color, double amount) => Color.lerp(color, ink, amount)!;
+    return EnteColorScheme(
+      s.surface,
+      s.surfaceContainer,
+      s.surfaceContainerHigh,
+      s.surface.withValues(alpha: 0.92),
+      s.surface.withValues(alpha: 0.7),
+      s.surface.withValues(alpha: 0.25),
+      ink,
+      s.onSurfaceVariant,
+      s.outline,
+      ink,
+      ink.withValues(alpha: 0.88),
+      ink.withValues(alpha: dark ? 0.16 : 0.12),
+      s.surfaceContainerHigh,
+      s.surfaceContainerHighest,
+      ink,
+      s.outlineVariant,
+      s.outlineVariant.withValues(alpha: 0.6),
+      s.outlineVariant.withValues(alpha: 0.3),
+      ink.withValues(alpha: dark ? 0.9 : 0.65),
+      ink.withValues(alpha: 0.08),
+      ink.withValues(alpha: 0.5),
+      s.primary,
+      s.primary,
+      [s.primary, press(s.primary, 0.1)],
+      s.primary,
+      s.primary,
+      press(s.primary, 0.1),
+      press(s.primary, 0.18),
+      dark ? avatarDark : avatarLight,
+      warning700: s.error,
+      warning800: press(s.error, 0.18),
+      warning500: s.error,
+      warning400: press(s.error, 0.1),
+      fabForegroundColor: s.onPrimary,
+      fabBackgroundColor: s.primary,
+      boxSelectColor: s.primaryContainer,
+      boxUnSelectColor: s.surfaceContainer,
+      alternativeColor: s.primary,
+      dynamicFABBackgroundColor: s.primary,
+      dynamicFABTextColor: s.onPrimary,
+      recoveryKeyBoxColor: s.primaryContainer,
+      iconColor: ink,
+      bgColorForQuestions: s.surfaceContainer,
+      greenText: s.primary,
+      stepProgressUnselectedColor: s.outlineVariant,
+      toastTextColor: s.onInverseSurface,
+      toastBackgroundColor: s.inverseSurface,
+      subTextColor: s.onSurfaceVariant,
+      searchResultsColor: s.surfaceContainer,
+      mutedTextColor: s.onSurfaceVariant,
+      codeCardBackgroundColor: s.surfaceContainer,
+      primaryColor: s.primary,
+      surface: s.surface,
+    );
+  }
 
   factory EnteColorScheme.light({
     Color? primary700,

@@ -112,7 +112,7 @@ void main() {
       );
       expect(
         (surface.decoration! as BoxDecoration).color,
-        ColorTokens.light.fillLight,
+        ColorTokens.forApp(ComponentApp.photos).fillLight,
       );
     },
   );
@@ -274,19 +274,18 @@ void main() {
         await tester.pump();
         final backButton = find.bySemanticsLabel('Back');
         expect(tester.getSemantics(backButton).rect.size, const Size(48, 48));
-        expect(tester.getRect(backButton), const Rect.fromLTWH(4, 4, 48, 48));
+        expect(tester.getRect(backButton), const Rect.fromLTWH(4, 8, 48, 48));
         expect(
           tester.getRect(find.byIcon(Icons.arrow_back)),
-          const Rect.fromLTWH(16, 16, 24, 24),
+          const Rect.fromLTWH(16, 20, 24, 24),
         );
         expect(tester.getTopLeft(title).dx, offset == 0 ? 16 : 52);
 
-        // The expanded title owns taps from y=48, so use y=47 for Back.
         for (final point in [
-          const Offset(5, 5),
-          const Offset(51, 5),
-          const Offset(5, 51),
-          Offset(51, offset == 0 ? 47 : 51),
+          const Offset(5, 9),
+          const Offset(51, 9),
+          const Offset(5, 55),
+          const Offset(51, 55),
         ]) {
           final previousBackTaps = backTaps;
           await tester.tapAt(point);
@@ -296,10 +295,10 @@ void main() {
         final previousBackTaps = backTaps;
         final previousTitleTaps = titleTaps;
         for (final point in const [
-          Offset(3, 28),
-          Offset(53, 5),
-          Offset(28, 3),
-          Offset(5, 53),
+          Offset(3, 32),
+          Offset(53, 9),
+          Offset(28, 6),
+          Offset(5, 58),
         ]) {
           await tester.tapAt(point);
           expect(backTaps, previousBackTaps);
@@ -534,11 +533,14 @@ void main() {
       expect(title.style?.fontSize, greaterThan(16));
       expect(title.style?.fontFamily, TextStyles.display2.fontFamily);
 
-      scrollController.jumpTo(104);
+      scrollController.jumpTo(124);
       await tester.pump();
 
       final collapsedTitle = tester.widget<Text>(titleFinder);
-      expect(collapsedTitle.style?.fontSize, closeTo(20, 0.01));
+      expect(
+        collapsedTitle.style?.fontSize,
+        closeTo(TextStyles.display3.fontSize!, 0.01),
+      );
       expect(collapsedTitle.style?.fontFamily, TextStyles.display3.fontFamily);
       expect(collapsedTitle.overflow, TextOverflow.ellipsis);
       expect(
@@ -549,7 +551,7 @@ void main() {
         tester.getTopRight(eyebrow).dx,
         lessThanOrEqualTo(tester.getTopLeft(titleFinder).dx),
       );
-      expect(tester.getTopLeft(find.text('Item 0')).dy, closeTo(56, 1));
+      expect(tester.getTopLeft(find.text('Item 0')).dy, closeTo(64, 1));
     },
   );
 
@@ -610,12 +612,12 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
     await tester.pumpAndSettle();
 
-    expect(scrollController.offset, closeTo(74, 1));
-    expect(tester.getTopLeft(find.text('System theme')).dy, closeTo(56, 1));
+    expect(scrollController.offset, closeTo(94, 1));
+    expect(tester.getTopLeft(find.text('System theme')).dy, closeTo(64, 1));
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 32));
     await tester.pumpAndSettle();
-    expect(scrollController.offset, closeTo(74, 1));
+    expect(scrollController.offset, closeTo(94, 1));
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 120));
     await tester.pumpAndSettle();
@@ -656,11 +658,20 @@ void main() {
 
     await tester.pumpWidget(buildWithTheme(ThemeMode.light));
     await tester.pump();
-    expect(headerColor(), ColorTokens.light.backgroundBase);
+    expect(
+      headerColor(),
+      ColorTokens.forApp(ComponentApp.photos).backgroundBase,
+    );
 
     await tester.pumpWidget(buildWithTheme(ThemeMode.dark));
     await tester.pumpAndSettle();
-    expect(headerColor(), ColorTokens.dark.backgroundBase);
+    expect(
+      headerColor(),
+      ColorTokens.forApp(
+        ComponentApp.photos,
+        brightness: Brightness.dark,
+      ).backgroundBase,
+    );
   });
 
   testWidgets('SliverAppBarComponent adapts vertical space for large text', (

@@ -1,3 +1,12 @@
+# YoloAuth
+
+Unofficial Android fork of Ente Auth: Material 3, live palettes, large rounded
+cards, on-device protection check, hidden codes, clipboard wiping, no crash
+reporting, plus a build without internet access. Not affiliated with Ente.
+Details (in Russian): [YOLOAUTH.md](YOLOAUTH.md). The original README follows.
+
+---
+
 <div align="center">
 
 <img src=".github/assets/ente-rocketship.png" width="400"/>

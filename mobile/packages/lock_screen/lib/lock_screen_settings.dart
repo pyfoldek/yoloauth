@@ -102,12 +102,20 @@ class LockScreenSettings {
     }
   }
 
+  /// Keeps screenshots blocked even when the app switcher preview is allowed.
+  static bool keepScreenPrivate = false;
+
+  Future<void> refreshScreenCover() =>
+      setHideAppContent(getShouldHideAppContent(), persist: false);
+
   Future<void> setHideAppContent(
     bool hideContent, {
     bool persist = true,
   }) async {
     if (PlatformDetector.isDesktop()) return;
-    !hideContent ? EnteScreenCover.disable() : await EnteScreenCover.enable();
+    hideContent || keepScreenPrivate
+        ? await EnteScreenCover.enable()
+        : EnteScreenCover.disable().ignore();
     if (persist) {
       await _preferences.setBool(keyHideAppContent, hideContent);
     }

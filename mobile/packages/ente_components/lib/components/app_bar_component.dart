@@ -828,13 +828,13 @@ class _HeaderAppBarBackButton extends StatelessWidget {
   }
 }
 
-const _headerControlSize = 38.0;
+const _headerControlSize = 46.0;
 const _headerControlGap = Spacing.sm;
 const _defaultBackIconSize = IconSizes.medium;
-const _defaultCollapsedHeight = 56.0;
-const _titleOnlyExpandedHeight = 92.0;
-const _subtitleExpandedHeight = 110.0;
-const _expandedContentTop = 48.0;
+const _defaultCollapsedHeight = 64.0;
+const _titleOnlyExpandedHeight = 128.0;
+const _subtitleExpandedHeight = 146.0;
+const _expandedContentTop = 68.0;
 const _expandedContentBottomGap = Spacing.lg;
 const _subtitleGap = 2.0;
 const _subtitleMaxLines = 2;

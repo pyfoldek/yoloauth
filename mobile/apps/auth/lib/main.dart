@@ -5,7 +5,6 @@ import 'package:ente_account_deletion/account_deletion.dart';
 import 'package:ente_accounts/services/user_service.dart';
 import 'package:ente_auth/app/view/app.dart';
 import 'package:ente_auth/core/configuration.dart';
-import 'package:ente_auth/core/constants.dart';
 import 'package:ente_auth/ente_theme_data.dart';
 import 'package:ente_auth/locale.dart';
 import 'package:ente_auth/services/auth_theme_preferences.dart';
@@ -14,7 +13,6 @@ import 'package:ente_auth/services/billing_service.dart';
 import 'package:ente_auth/services/local_backup_service.dart';
 import 'package:ente_auth/services/notification_service.dart';
 import 'package:ente_auth/services/preference_service.dart';
-import 'package:ente_auth/services/update_service.dart';
 import 'package:ente_auth/services/window_listener_service.dart';
 import 'package:ente_auth/src/rust/frb_generated.dart';
 import 'package:ente_auth/src/rust/third_party/ente_frb_lib/accounts.dart'
@@ -28,6 +26,9 @@ import 'package:ente_auth/utils/debug_build_flags.dart';
 import 'package:ente_auth/utils/directory_utils.dart' as auth_dir_utils;
 import 'package:ente_auth/utils/gallery_import_util.dart';
 import 'package:ente_auth/utils/window_protocol_handler.dart';
+import 'package:ente_auth/yolo/hidden_codes.dart';
+import 'package:ente_auth/yolo/yolo_build.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
 import 'package:ente_components/ente_components.dart' as components;
 import 'package:ente_crypto_api/ente_crypto_api.dart';
 import 'package:ente_crypto_dart_adapter/ente_crypto_dart_adapter.dart';
@@ -57,7 +58,7 @@ Future<void> initSystemTray() async {
       : _linuxTrayIconPath();
   await trayManager.setIcon(path, isTemplate: true);
   if (Platform.isWindows) {
-    await trayManager.setToolTip("Ente Auth");
+    await trayManager.setToolTip("YoloAuth");
   }
   Menu menu = Menu(
     items: [
@@ -151,23 +152,27 @@ Future<void> _runInForeground() async {
       rethrow;
     }
     final Locale? locale = await getLocale(noFallback: true);
-    unawaited(UpdateService.instance.showUpdateNotification());
+    final isLocked = await LockScreenSettings.instance.shouldShowLockScreen();
     runApp(
-      AppLock(
-        builder: (args) => App(locale: locale, savedThemeMode: savedThemeMode),
-        debugShowCheckedModeBanner: false,
-        lockScreen: LockScreen(configuration),
-        enabled: await LockScreenSettings.instance.shouldShowLockScreen(),
-        locale: locale,
-        lightTheme: lightThemeData,
-        darkTheme: darkThemeData,
-        savedThemeMode: savedThemeMode,
-        localeListResolutionCallback: localResolutionCallBack,
-        localizationsDelegates: const [
-          ...StringsLocalizations.localizationsDelegates,
-        ],
-        supportedLocales: appSupportedLocales,
-        backgroundLockLatency: const Duration(seconds: 0),
+      ListenableBuilder(
+        listenable: components.YoloStyle.instance,
+        builder: (context, _) => AppLock(
+          builder: (args) =>
+              App(locale: locale, savedThemeMode: savedThemeMode),
+          debugShowCheckedModeBanner: false,
+          lockScreen: LockScreen(configuration),
+          enabled: isLocked,
+          locale: locale,
+          lightTheme: lightThemeData,
+          darkTheme: darkThemeData,
+          savedThemeMode: savedThemeMode,
+          localeListResolutionCallback: localResolutionCallBack,
+          localizationsDelegates: const [
+            ...StringsLocalizations.localizationsDelegates,
+          ],
+          supportedLocales: appSupportedLocales,
+          backgroundLockLatency: const Duration(seconds: 0),
+        ),
       ),
     );
   });
@@ -183,7 +188,6 @@ Future _runWithLogs(Function() function, {String prefix = ""}) async {
       body: function,
       logDirPath: dir,
       maxLogFiles: 5,
-      sentryDsn: sentryDSN,
       enableInDebugMode: true,
       prefix: prefix,
     ),
@@ -203,15 +207,24 @@ void _registerWindowsProtocol() {
 
 Future<void> _init() async {
   _registerWindowsProtocol();
-  await CryptoUtil.init();
-  await EnteAuthRust.init();
+  // Slow and independent of everything below, so it runs alongside.
+  final icons = IconUtils.instance.init();
+  await Future.wait([CryptoUtil.init(), EnteAuthRust.init()]);
 
-  await PreferenceService.instance.init();
+  await Future.wait([
+    PreferenceService.instance.init(),
+    YoloSettings.instance.init(),
+    HiddenCodes.instance.init(),
+  ]);
   await CodeStore.instance.init();
   await CodeDisplayStore.instance.init();
   await Configuration.instance.init([AuthenticatorDB.instance]);
   await cleanupPickedImagesOnStartup(logger: _logger);
-  await Network.instance.init(Configuration.instance);
+  await Network.instance.init(
+    Configuration.instance,
+    clientName: 'YoloAuth',
+    useNativeAdapter: !isOfflineBuild,
+  );
   await UserService.instance.init(
     Configuration.instance,
     const HomePage(),
@@ -220,8 +233,6 @@ Future<void> _init() async {
   await AuthenticatorService.instance.init();
   await BillingService.instance.init();
   await NotificationService.instance.init();
-  await UpdateService.instance.init();
-  await IconUtils.instance.init();
   await LockScreenSettings.instance.init(
     Configuration.instance,
     hasOptedForOfflineMode: Configuration.instance.hasOptedForOfflineMode(),
@@ -230,6 +241,7 @@ Future<void> _init() async {
   if (shouldAllowAuthScreenCapture) {
     await LockScreenSettings.instance.setHideAppContent(false, persist: false);
   }
+  await icons;
   AccountDeletionSettings.instance.init(host: Configuration.instance);
   await LocalBackupService.instance.init(
     hasOptedForOfflineMode: Configuration.instance.hasOptedForOfflineMode(),

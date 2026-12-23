@@ -8,6 +8,7 @@ import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/spacing.dart';
 import 'package:ente_components/theme/text_styles.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -68,8 +69,8 @@ class _ButtonComponentState extends State<ButtonComponent>
     with SingleTickerProviderStateMixin {
   static const double _executionIconSize = IconSizes.medium;
   static const double _contentMinHeight = 24;
-  static const double _regularVerticalPadding = 14;
-  static const double _compactVerticalPadding = 12;
+  static const double _regularVerticalPadding = 18;
+  static const double _compactVerticalPadding = 16;
   static const Duration _loadingDelay = Duration(milliseconds: 300);
   static const Duration _successDisplayDuration = Duration(seconds: 1);
   static const Duration _minimumPressDuration = Duration(milliseconds: 120);
@@ -558,10 +559,10 @@ class _ButtonComponentState extends State<ButtonComponent>
   }) {
     final colors = _componentColors(context);
     return switch (widget.variant) {
-      ButtonComponentVariant.primary => colors.specialWhite,
+      ButtonComponentVariant.primary => YoloStyle.onColor(colors.primary),
       ButtonComponentVariant.secondary => colors.textBase,
       ButtonComponentVariant.neutral => colors.textReverse,
-      ButtonComponentVariant.critical => colors.specialWhite,
+      ButtonComponentVariant.critical => YoloStyle.onColor(colors.warning),
       ButtonComponentVariant.tertiaryCritical =>
         isPressed
             ? colors.warningDarker

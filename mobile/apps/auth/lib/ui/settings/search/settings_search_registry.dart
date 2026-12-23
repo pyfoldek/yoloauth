@@ -2,23 +2,21 @@ import 'dart:io';
 
 import 'package:ente_auth/core/configuration.dart';
 import 'package:ente_auth/services/flagservice.dart';
-import 'package:ente_auth/services/review_service.dart';
-import 'package:ente_auth/services/update_service.dart';
 import 'package:ente_auth/ui/settings/about_settings_page.dart';
 import 'package:ente_auth/ui/settings/account_settings_page.dart';
 import 'package:ente_auth/ui/settings/data/data_settings_page.dart';
 import 'package:ente_auth/ui/settings/data/local_backup_settings_page.dart';
 import 'package:ente_auth/ui/settings/general_settings_page.dart';
 import 'package:ente_auth/ui/settings/security_settings_page.dart';
-import 'package:ente_auth/ui/settings/support_settings_page.dart';
-import 'package:ente_auth/ui/settings/theme_settings_page.dart';
+import 'package:ente_auth/yolo/ui/privacy_settings_page.dart';
+import 'package:ente_auth/yolo/ui/style_settings_page.dart';
+import 'package:ente_auth/yolo/yolo_build.dart';
+import 'package:ente_auth/yolo/yolo_strings.dart';
 import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:ente_ui/models/settings_search_item.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class SettingsSearchRegistry {
   static List<SettingsSearchItem> getSearchableItems(
@@ -43,7 +41,7 @@ class SettingsSearchRegistry {
             icon: HugeIcons.strokeRoundedUser,
             routeBuilder: (_) => const AccountSettingsPage(),
           )
-      else
+      else if (!isOfflineBuild)
         SettingsSearchItem(
           title: l10n.signInToBackup,
           sectionPath: l10n.settings,
@@ -102,34 +100,47 @@ class SettingsSearchRegistry {
           if (PlatformDetector.isMobile()) ...[l10n.autoLock, l10n.hideContent],
         ],
       ),
-      if (Platform.isAndroid ||
-          Platform.isWindows ||
-          Platform.isLinux ||
-          kDebugMode)
-        for (final title in [
-          l10n.theme,
-          l10n.systemTheme,
-          l10n.lightTheme,
-          l10n.darkTheme,
-        ])
-          SettingsSearchItem(
-            title: title,
-            sectionPath: l10n.theme,
-            icon: HugeIcons.strokeRoundedSun03,
-            routeBuilder: (_) => const ThemeSettingsPage(),
-          ),
+      for (final title in [
+        yolo(context, 'Стиль', 'Style'),
+        l10n.theme,
+        l10n.compactMode,
+        yolo(context, 'Цвет', 'Colour'),
+        yolo(context, 'Чёрный фон', 'Pure black'),
+        yolo(context, 'Скругление', 'Corners'),
+        yolo(context, 'Таймер', 'Timer'),
+        yolo(context, 'Размер цифр', 'Digit size'),
+      ])
+        SettingsSearchItem(
+          title: title,
+          sectionPath: yolo(context, 'Стиль', 'Style'),
+          icon: HugeIcons.strokeRoundedPaintBoard,
+          routeBuilder: (_) => const StyleSettingsPage(),
+        ),
+      for (final title in [
+        yolo(context, 'Приватность', 'Privacy'),
+        l10n.shouldHideCode,
+        yolo(context, 'Скрытые коды', 'Hidden codes'),
+        if (PlatformDetector.isMobile())
+          yolo(context, 'Запрет снимков экрана', 'Block screenshots'),
+        if (Platform.isAndroid) ...[
+          yolo(context, 'Очищать буфер обмена', 'Clear the clipboard'),
+          yolo(context, 'Экраном вниз — заблокировать', 'Face down to lock'),
+        ],
+      ])
+        SettingsSearchItem(
+          title: title,
+          sectionPath: yolo(context, 'Приватность', 'Privacy'),
+          icon: HugeIcons.strokeRoundedViewOffSlash,
+          routeBuilder: (_) => const PrivacySettingsPage(),
+        ),
       for (final title in [
         l10n.general,
         l10n.language,
         if (Platform.isIOS || Platform.isAndroid) l10n.appIcon,
-        l10n.showLargeIcons,
-        l10n.compactMode,
-        l10n.shouldHideCode,
         l10n.focusOnSearchBar,
         if (Platform.isAndroid) l10n.minimizeAppOnCopy,
         if (PlatformDetector.isDesktop()) l10n.minimizeToTrayOnClose,
         if (Platform.isMacOS) l10n.menubarMode,
-        l10n.crashAndErrorReporting,
       ])
         SettingsSearchItem(
           title: title,
@@ -137,43 +148,11 @@ class SettingsSearchRegistry {
           icon: HugeIcons.strokeRoundedSettings01,
           routeBuilder: (_) => const GeneralSettingsPage(),
         ),
-      SettingsSearchItem(
-        title: l10n.merchandise,
-        sectionPath: l10n.settings,
-        icon: HugeIcons.strokeRoundedTShirt,
-        onTap: (_) => launchUrlString(
-          'https://shop.ente.com',
-          mode: LaunchMode.externalApplication,
-        ),
-      ),
-      SettingsSearchItem(
-        title: l10n.rateUs,
-        sectionPath: l10n.settings,
-        icon: HugeIcons.strokeRoundedStar,
-        onTap: (_) => launchUrlString(
-          ReviewService.url,
-          mode: LaunchMode.externalApplication,
-        ),
-      ),
-      for (final title in [
-        l10n.support,
-        l10n.faq,
-        l10n.suggestFeatures,
-        l10n.reportABug,
-      ])
-        SettingsSearchItem(
-          title: title,
-          sectionPath: l10n.support,
-          icon: HugeIcons.strokeRoundedHelpCircle,
-          routeBuilder: (_) => const SupportSettingsPage(),
-        ),
       for (final title in [
         l10n.about,
-        l10n.weAreOpenSource,
-        l10n.blog,
-        l10n.privacy,
-        l10n.termsOfServicesTitle,
-        if (UpdateService.instance.supportsInAppUpdates()) l10n.checkForUpdates,
+        l10n.faq,
+        l10n.exportLogs,
+        yolo(context, 'Лицензии', 'Licences'),
       ])
         SettingsSearchItem(
           title: title,
@@ -197,6 +176,7 @@ class SettingsSearchRegistry {
   ) {
     final l10n = context.strings;
     final titles = {
+      yolo(context, 'Стиль', 'Style'),
       l10n.data,
       l10n.security,
       l10n.localBackupSidebarTitle,

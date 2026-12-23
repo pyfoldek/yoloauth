@@ -5,7 +5,6 @@ import 'package:app_links/app_links.dart';
 import 'package:collection/collection.dart';
 import 'package:ente_accounts/services/user_service.dart';
 import 'package:ente_auth/core/configuration.dart';
-import 'package:ente_auth/ente_theme_data.dart';
 import 'package:ente_auth/events/codes_updated_event.dart';
 import 'package:ente_auth/events/icons_changed_event.dart';
 import 'package:ente_auth/events/multi_select_action_requested_event.dart';
@@ -33,8 +32,6 @@ import 'package:ente_auth/ui/home/add_tag_sheet.dart';
 import 'package:ente_auth/ui/home/coach_mark_widget.dart';
 import 'package:ente_auth/ui/home/home_empty_state.dart';
 import 'package:ente_auth/ui/home/shortcuts.dart';
-import 'package:ente_auth/ui/home/speed_dial_label_widget.dart';
-import 'package:ente_auth/ui/home/widgets/auth_logo_widget.dart';
 import 'package:ente_auth/ui/home/widgets/home_search_field.dart';
 import 'package:ente_auth/ui/reorder_codes_page.dart';
 import 'package:ente_auth/ui/scanner_page.dart';
@@ -50,6 +47,15 @@ import 'package:ente_auth/utils/gallery_import_util.dart';
 import 'package:ente_auth/utils/platform_util.dart';
 import 'package:ente_auth/utils/toast_util.dart';
 import 'package:ente_auth/utils/totp_util.dart';
+import 'package:ente_auth/yolo/hidden_codes.dart';
+import 'package:ente_auth/yolo/ui/add_code_sheet.dart';
+import 'package:ente_auth/yolo/ui/guard_page.dart';
+import 'package:ente_auth/yolo/ui/pressable.dart';
+import 'package:ente_auth/yolo/ui/tab_page.dart';
+import 'package:ente_auth/yolo/ui/yolo_nav_bar.dart';
+import 'package:ente_auth/yolo/yolo_device.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
+import 'package:ente_auth/yolo/yolo_strings.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_events/event_bus.dart';
 import 'package:ente_lock_screen/local_authentication_service.dart';
@@ -65,7 +71,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' as widgets;
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:logging/logging.dart';
@@ -83,17 +88,20 @@ String addedCodeFocusSearchQuery(Code code) {
   return code.issuer.trim().isNotEmpty ? code.issuer : code.account;
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _codeDisplayStore = CodeDisplayStore.instance;
   late final _settingsPage = SettingsPage(
     emailNotifier: UserService.instance.emailValueNotifier,
-    scaffoldKey: scaffoldKey,
+    onDone: () => _openTab(0),
   );
+  late final _guardPage = GuardPage(isActive: _guardIsActive);
+  final _guardIsActive = ValueNotifier(false);
+  final _yolo = YoloSettings.instance;
+  int _tab = 0;
+  final Set<int> _openedTabs = {0};
   bool _hasLoaded = false;
-  bool _isSettingsOpen = false;
   bool _isImportingFromGallery = false;
   final Logger _logger = Logger("HomePage");
-  final scaffoldKey = GlobalKey<ScaffoldState>();
 
   late FocusNode searchBoxFocusNode;
 
@@ -125,6 +133,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HiddenCodes.instance.addListener(_loadCodes);
+    _yolo.addListener(_onStyleChanged);
+    YoloDevice.instance.onFaceDown = _lockFromFlip;
+    YoloDevice.instance.start().ignore();
     _codeSortKey = PreferenceService.instance.codeSortKey();
     _textController.addListener(_applyFilteringAndRefresh);
     _loadCodes();
@@ -152,8 +165,115 @@ class _HomePageState extends State<HomePage> {
     });
     _showSearchBox = _autoFocusSearch;
 
-    searchBoxFocusNode = FocusNode();
+    searchBoxFocusNode = FocusNode()..addListener(_onSearchFocusChanged);
     ServicesBinding.instance.keyboard.addHandler(_handleKeyEvent);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) HiddenCodes.instance.conceal();
+  }
+
+  void _onStyleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onSearchFocusChanged() {
+    final active = searchBoxFocusNode.hasFocus || _searchText.isNotEmpty;
+    if (mounted && active != _showSearchBox) {
+      setState(() => _showSearchBox = active);
+    }
+  }
+
+  void _closeSearch() {
+    searchBoxFocusNode.unfocus();
+    _textController.clear();
+    _searchText = "";
+    _showSearchBox = false;
+    _applyFilteringAndRefresh();
+  }
+
+  void _openTab(int tab) {
+    if (tab == _tab) return;
+    searchBoxFocusNode.unfocus();
+    _codeDisplayStore.clearSelection();
+    setState(() {
+      _tab = tab;
+      _openedTabs.add(tab);
+    });
+    _guardIsActive.value = tab == 1;
+  }
+
+  Future<void> _lockFromFlip() async {
+    if (!mounted) return;
+    final appLock = AppLock.of(context);
+    if (appLock == null || appLock.isLocked) return;
+    if (!await LockScreenSettings.instance.shouldShowLockScreen()) return;
+    // Completes only after unlocking.
+    unawaited(appLock.showManualLockScreen());
+  }
+
+  Future<void> _toggleHiddenCodes() async {
+    final hidden = HiddenCodes.instance;
+    if (hidden.revealed) {
+      hidden.conceal();
+      return;
+    }
+    final isAuthSuccessful = await LocalAuthenticationService.instance
+        .requestLocalAuthentication(
+          context,
+          context.strings.authenticateGeneric,
+        );
+    if (!isAuthSuccessful || !mounted) return;
+    if (hidden.isEmpty) {
+      showToast(context, yolo(context, 'Скрытых кодов нет', 'No hidden codes'));
+      return;
+    }
+    hidden.reveal();
+    showToast(
+      context,
+      yolo(
+        context,
+        'Скрытые коды показаны, пока приложение открыто',
+        'Hidden codes are shown while the app is open',
+      ),
+    );
+  }
+
+  Future<void> _onHideSelectedPressed() async {
+    final selected = _selectedCodesForContextMenu();
+    if (selected.isEmpty) return;
+    final hide = !selected.every(HiddenCodes.instance.isHidden);
+    final message = hide
+        ? yolo(
+            context,
+            'Скрыто. Чтобы показать, удерживайте заголовок «Коды»',
+            'Hidden. Hold the “Codes” title to show them',
+          )
+        : yolo(context, 'Снова видно в списке', 'Back in the list');
+    _codeDisplayStore.clearSelection();
+    await HiddenCodes.instance.setHidden(selected, hide);
+    if (mounted) showToast(context, message);
+  }
+
+  Widget _hideAction() {
+    final hidden = _selectedCodesForContextMenu().every(
+      HiddenCodes.instance.isHidden,
+    );
+    return _buildActionButton(
+      hidden
+          ? yolo(context, 'Вернуть', 'Unhide')
+          : yolo(context, 'Скрыть', 'Hide'),
+      _onHideSelectedPressed,
+      semanticsIdentifier: 'auth_selection_hide',
+      iconWidget: HugeIcon(
+        icon: hidden
+            ? HugeIcons.strokeRoundedView
+            : HugeIcons.strokeRoundedViewOffSlash,
+        size: 21,
+        color: getEnteColorScheme(context).textBase,
+      ),
+    );
   }
 
   void _onAddTagPressed() {
@@ -308,6 +428,7 @@ class _HomePageState extends State<HomePage> {
 
   int _calculateGridColumnCount(BuildContext context) {
     final double width = MediaQuery.sizeOf(context).width;
+    if (_yolo.layout == CodeLayout.tiles) return (width ~/ 180).clamp(2, 8);
     final double tileWidth = isCompactMode ? 320 : 400;
     final int computedCount = width ~/ tileWidth;
     return computedCount <= 0 ? 1 : computedCount;
@@ -552,7 +673,7 @@ class _HomePageState extends State<HomePage> {
           data: qrData,
           title: code.issuer,
           subtitle: code.account,
-          shareFileName: 'ente_auth_qr_${code.account}.png',
+          shareFileName: 'yoloauth_qr_${code.account}.png',
           shareText: 'QR code for ${code.account}',
           dialogTitle: dialogContext.strings.qrCode,
           shareButtonText: dialogContext.strings.share,
@@ -672,6 +793,7 @@ class _HomePageState extends State<HomePage> {
                   color: getEnteColorScheme(context).textBase,
                 ),
               ),
+              _hideAction(),
               _buildActionButton(
                 context.strings.trash,
                 _onTrashSelectedPressed,
@@ -746,6 +868,7 @@ class _HomePageState extends State<HomePage> {
                     color: getEnteColorScheme(context).textBase,
                   ),
                 ),
+                _hideAction(),
                 _buildActionButton(
                   context.strings.trash,
                   _onTrashSelectedPressed,
@@ -784,6 +907,7 @@ class _HomePageState extends State<HomePage> {
                     color: getEnteColorScheme(context).textBase,
                   ),
                 ),
+                _hideAction(),
                 _buildActionButton(
                   context.strings.trash,
                   _onTrashSelectedPressed,
@@ -999,9 +1123,8 @@ class _HomePageState extends State<HomePage> {
       return false;
     }
 
-    // Avoid hijacking keystrokes while the settings drawer (or any other
-    // non-home surface within HomePage) is active.
-    if (_isSettingsOpen) {
+    // Avoid hijacking keystrokes while another tab is open.
+    if (_tab != 0) {
       return false;
     }
 
@@ -1084,13 +1207,7 @@ class _HomePageState extends State<HomePage> {
 
       // Only use Escape for the HomePage search UI.
       if (event.logicalKey == LogicalKeyboardKey.escape && _showSearchBox) {
-        searchBoxFocusNode.unfocus();
-        setState(() {
-          _textController.clear();
-          _searchText = "";
-          _showSearchBox = false;
-          _applyFilteringAndRefresh();
-        });
+        _closeSearch();
         return true;
       }
     }
@@ -1101,8 +1218,9 @@ class _HomePageState extends State<HomePage> {
     CodeStore.instance
         .getAllCodes()
         .then((codes) {
-          _allCodes = codes;
-          CodeDisplayStore.instance.reconcileSelections(codes);
+          final visible = HiddenCodes.instance.visible(codes);
+          _allCodes = visible;
+          CodeDisplayStore.instance.reconcileSelections(visible);
           hasTrashedCodes = false;
           hasNonTrashedCodes = false;
 
@@ -1205,10 +1323,18 @@ class _HomePageState extends State<HomePage> {
     _triggerLogoutEvent?.cancel();
     _iconsChangedEvent?.cancel();
     _multiSelectActionSubscription?.cancel();
-    _textController.dispose();
     _textController.removeListener(_applyFilteringAndRefresh);
+    _textController.dispose();
     ServicesBinding.instance.keyboard.removeHandler(_handleKeyEvent);
+    WidgetsBinding.instance.removeObserver(this);
+    HiddenCodes.instance.removeListener(_loadCodes);
+    _yolo.removeListener(_onStyleChanged);
+    if (YoloDevice.instance.onFaceDown == _lockFromFlip) {
+      YoloDevice.instance.onFaceDown = null;
+    }
+    searchBoxFocusNode.removeListener(_onSearchFocusChanged);
     searchBoxFocusNode.dispose();
+    _guardIsActive.dispose();
     _firstItemFocusNode.dispose();
 
     super.dispose();
@@ -1419,62 +1545,37 @@ class _HomePageState extends State<HomePage> {
     LockScreenSettings.instance.setLightMode(
       getEnteColorScheme(context).isLightTheme,
     );
-    final l10n = context.strings;
-    isCompactMode = PreferenceService.instance.isCompactMode();
+    isCompactMode = _yolo.layout == CodeLayout.compact;
 
     return ValueListenableBuilder<bool>(
       valueListenable: _codeDisplayStore.isSelectionModeActive,
       builder: (context, isSelecting, child) {
-        final bool isDesktop = PlatformDetector.isDesktop();
-        final appBar = _buildStandardAppBar(l10n, isDesktop);
+        final isDesktop = PlatformDetector.isDesktop();
+        final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
         return PopScope(
           canPop: false,
-          onPopInvokedWithResult: (_, result) async {
-            if (isSelecting) {
-              _codeDisplayStore.clearSelection();
-              return;
-            }
-
-            if (_isSettingsOpen) {
-              scaffoldKey.currentState!.closeDrawer();
-              return;
-            }
-
-            if (_showSearchBox) {
-              FocusScope.of(context).unfocus();
-              setState(() {
-                _showSearchBox = false;
-                _searchText = "";
-                _textController.clear();
-              });
-              _applyFilteringAndRefresh();
-              return;
-            } else if (!Platform.isAndroid) {
-              Navigator.of(context).pop();
-              return;
-            }
-            await MoveToBackground.moveTaskToBack();
-          },
+          onPopInvokedWithResult: (_, result) => _onBack(isSelecting),
           child: Scaffold(
-            key: scaffoldKey,
-            drawerEnableOpenDragGesture: !Platform.isAndroid,
-            drawer: Drawer(width: 428, child: _settingsPage),
-            onDrawerChanged: (isOpened) => _isSettingsOpen = isOpened,
-            body: SafeArea(
-              bottom: false,
-              child: Builder(
-                builder: (context) {
-                  return Shortcuts(
-                    shortcuts: <LogicalKeySet, Intent>{
-                      LogicalKeySet(LogicalKeyboardKey.keyC):
-                          const CopyIntent(),
-                      LogicalKeySet(LogicalKeyboardKey.keyN):
-                          const CopyNextIntent(),
-                    },
-                    child: _getBody(),
-                  );
-                },
-              ),
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: IndexedStack(
+                    index: _tab,
+                    sizing: StackFit.expand,
+                    children: [
+                      TickerMode(enabled: _tab == 0, child: _codesTab()),
+                      _openedTabs.contains(1)
+                          ? _guardPage
+                          : const SizedBox.shrink(),
+                      _openedTabs.contains(2)
+                          ? _settingsPage
+                          : const SizedBox.shrink(),
+                    ],
+                  ),
+                ),
+                if (!isSelecting && !isTyping && !_showsCoachMark)
+                  _floatingControls(),
+              ],
             ),
             bottomNavigationBar: isSelecting
                 ? (isDesktop && _currentGridColumns > 1
@@ -1482,145 +1583,220 @@ class _HomePageState extends State<HomePage> {
                       : _buildSelectionActionBar())
                 : null,
             resizeToAvoidBottomInset: false,
-            appBar: appBar,
-            floatingActionButton: isSelecting
-                ? null
-                : (!_hasLoaded ||
-                          (_allCodes?.isEmpty ?? true) ||
-                          !PreferenceService.instance.hasShownCoachMark()
-                      ? null
-                      : _getFab()),
           ),
         );
       },
     );
   }
 
-  PreferredSizeWidget _buildStandardAppBar(
-    StringsLocalizations l10n,
-    bool isDesktop,
-  ) {
-    final colorScheme = getEnteColorScheme(context);
-    final iconColor = colorScheme.textBase;
-    final searchField = AndroidTextInputAutofocus(
-      enabled: _autoFocusSearch && _showSearchBox,
-      focusNode: searchBoxFocusNode,
-      child: TextField(
-        autocorrect: false,
-        enableSuggestions: false,
-        autofocus: _autoFocusSearch && _showSearchBox && !Platform.isAndroid,
-        selectAllOnFocus: false,
-        controller: _textController,
-        onChanged: (val) {
-          _searchText = val;
-          _applyFilteringAndRefresh();
-        },
-        onSubmitted: (_) {
-          if (_filteredCodes.isNotEmpty) {
-            _firstItemFocusNode.requestFocus();
-          }
-        },
-        decoration: InputDecoration(
-          hintText: l10n.searchHint,
-          border: InputBorder.none,
-          focusedBorder: InputBorder.none,
-        ),
-        focusNode: searchBoxFocusNode,
+  bool get _showsCoachMark =>
+      _tab == 0 &&
+      (hasNonTrashedCodes || hasTrashedCodes) &&
+      !PreferenceService.instance.hasShownCoachMark();
+
+  Future<void> _onBack(bool isSelecting) async {
+    if (isSelecting) {
+      _codeDisplayStore.clearSelection();
+    } else if (_tab != 0) {
+      _openTab(0);
+    } else if (_showSearchBox) {
+      _closeSearch();
+    } else if (!Platform.isAndroid) {
+      Navigator.of(context).pop();
+    } else {
+      await MoveToBackground.moveTaskToBack();
+    }
+  }
+
+  Widget _codesTab() => SafeArea(
+    bottom: false,
+    child: Shortcuts(
+      shortcuts: <LogicalKeySet, Intent>{
+        LogicalKeySet(LogicalKeyboardKey.keyC): const CopyIntent(),
+        LogicalKeySet(LogicalKeyboardKey.keyN): const CopyNextIntent(),
+      },
+      child: Column(
+        children: [
+          _buildHeader(),
+          Expanded(child: _getBody()),
+        ],
+      ),
+    ),
+  );
+
+  Widget _floatingControls() {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final showsFab =
+        _tab == 0 && _hasLoaded && (_allCodes?.isNotEmpty ?? false);
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: bottom + 12,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showsFab)
+            Align(alignment: Alignment.centerRight, child: _buildFab()),
+          const SizedBox(height: 14),
+          YoloNavBar(
+            selectedIndex: _tab,
+            onTap: _openTab,
+            items: [
+              YoloNavItem(
+                label: yolo(context, 'Коды', 'Codes'),
+                identifier: 'auth_nav_codes',
+                icon: HugeIcons.strokeRoundedKey01,
+              ),
+              YoloNavItem(
+                label: yolo(context, 'Защита', 'Safety'),
+                identifier: 'auth_nav_guard',
+                icon: HugeIcons.strokeRoundedSecurityCheck,
+              ),
+              YoloNavItem(
+                label: context.strings.settings,
+                identifier: 'auth_nav_settings',
+                icon: HugeIcons.strokeRoundedSettings01,
+              ),
+            ],
+          ),
+        ],
       ),
     );
-    final nonDesktopTitle = _showSearchBox
-        ? searchField
-        : const AuthLogoWidget(height: 18);
+  }
 
-    return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      surfaceTintColor: Colors.transparent,
-      leading: IconButton(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedMenu01,
-          color: iconColor,
-          size: 22,
-          strokeWidth: 1.75,
-        ),
-        tooltip: l10n.settings,
-        onPressed: () {
-          scaffoldKey.currentState?.openDrawer();
-        },
-      ),
-      title: isDesktop
-          ? Stack(
-              alignment: Alignment.center,
-              children: [
-                if (!_showSearchBox) const AuthLogoWidget(height: 18),
-                PersistentSearchField(
-                  visible: _showSearchBox,
-                  child: searchField,
+  Widget _buildHeader() {
+    final l10n = context.strings;
+    final scheme = Theme.of(context).colorScheme;
+    final revealed = HiddenCodes.instance.revealed;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: _toggleHiddenCodes,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: TabTitle(yolo(context, 'Коды', 'Codes')),
+                        ),
+                        if (revealed) ...[
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.visibility_rounded,
+                            size: 20,
+                            color: scheme.primary,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            )
-          : nonDesktopTitle,
-      centerTitle: true,
-      actions: <Widget>[
-        if (isDesktop)
-          IconButton(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedSquareLock02,
-              color: iconColor,
-              size: 22,
-              strokeWidth: 1.75,
-            ),
-            tooltip: l10n.appLock,
-            padding: const EdgeInsets.all(8.0),
-            onPressed: () async {
-              await navigateToLockScreen();
-            },
+              ),
+              IconButton(
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSquareLock02,
+                  color: scheme.onSurface,
+                  size: 24,
+                  strokeWidth: 2,
+                ),
+                tooltip: l10n.appLock,
+                onPressed: navigateToLockScreen,
+              ),
+              SortCodeMenuWidget(
+                currentKey: _codeSortKey,
+                onSelected: _onSortSelected,
+                iconColor: scheme.onSurface,
+              ),
+            ],
           ),
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: SortCodeMenuWidget(
-            currentKey: PreferenceService.instance.codeSortKey(),
-            onSelected: (newOrder) async {
-              await PreferenceService.instance.setCodeSortKey(newOrder);
-              if (newOrder == CodeSortKey.manual) {
-                await navigateToReorderPage(_allCodes!);
-              }
-              setState(() {
-                _codeSortKey = newOrder;
-              });
-              if (mounted) {
-                _applyFilteringAndRefresh();
-              }
-            },
-            iconColor: iconColor,
-          ),
-        ),
-        IconButton(
-          icon: HugeIcon(
-            icon: _showSearchBox
-                ? HugeIcons.strokeRoundedCancel01
-                : HugeIcons.strokeRoundedSearch01,
-            color: iconColor,
+          const SizedBox(height: 4),
+          _buildSearchField(),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onSortSelected(CodeSortKey newOrder) async {
+    await PreferenceService.instance.setCodeSortKey(newOrder);
+    if (newOrder == CodeSortKey.manual) {
+      await navigateToReorderPage(_allCodes!);
+    }
+    _codeSortKey = newOrder;
+    if (mounted) _applyFilteringAndRefresh();
+  }
+
+  Widget _buildSearchField() {
+    final l10n = context.strings;
+    final scheme = Theme.of(context).colorScheme;
+    final style = TextStyles.body.copyWith(
+      fontSize: 17,
+      color: scheme.onSurface,
+    );
+    return Container(
+      constraints: const BoxConstraints(minHeight: 54),
+      padding: const EdgeInsets.only(left: 18, right: 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: YoloStyle.radius(27),
+      ),
+      child: Row(
+        children: [
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedSearch01,
+            color: scheme.onSurfaceVariant,
             size: 22,
-            strokeWidth: 1.75,
+            strokeWidth: 2,
           ),
-          tooltip: l10n.search,
-          padding: const EdgeInsets.all(8.0),
-          onPressed: () {
-            setState(() {
-              _showSearchBox = !_showSearchBox;
-              if (!_showSearchBox) {
-                searchBoxFocusNode.unfocus();
-                _textController.clear();
-                _searchText = "";
-              } else {
-                _searchText = _textController.text;
-                searchBoxFocusNode.requestFocus();
-              }
-              _applyFilteringAndRefresh();
-            });
-          },
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: AndroidTextInputAutofocus(
+              enabled: _autoFocusSearch,
+              focusNode: searchBoxFocusNode,
+              child: TextField(
+                autocorrect: false,
+                enableSuggestions: false,
+                // Keeps service names out of the keyboard's history.
+                enableIMEPersonalizedLearning: false,
+                autofocus: _autoFocusSearch && !Platform.isAndroid,
+                selectAllOnFocus: false,
+                controller: _textController,
+                style: style,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) {
+                  _searchText = value;
+                  _showSearchBox =
+                      value.isNotEmpty || searchBoxFocusNode.hasFocus;
+                  _applyFilteringAndRefresh();
+                },
+                onSubmitted: (_) {
+                  if (_filteredCodes.isNotEmpty) {
+                    _firstItemFocusNode.requestFocus();
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: l10n.searchHint,
+                  hintStyle: style.copyWith(color: scheme.onSurfaceVariant),
+                  border: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+                focusNode: searchBoxFocusNode,
+              ),
+            ),
+          ),
+          if (_searchText.isNotEmpty)
+            IconButton(
+              icon: Icon(Icons.close_rounded, color: scheme.onSurfaceVariant),
+              tooltip: l10n.close,
+              onPressed: _closeSearch,
+            ),
+        ],
+      ),
     );
   }
 
@@ -1743,8 +1919,9 @@ class _HomePageState extends State<HomePage> {
     _currentGridColumns = crossAxisCount;
     final double keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     final double bottomSafeArea = MediaQuery.of(context).padding.bottom;
-    final double gridBottomPadding =
-        80 + bottomSafeArea + (_showSearchBox ? keyboardInset : 0);
+    final double gridBottomPadding = (keyboardInset > 0
+        ? 16 + keyboardInset
+        : 196 + bottomSafeArea);
     if (_hasLoaded) {
       final bool noCodesAnywhere = !hasNonTrashedCodes && !hasTrashedCodes;
       if (_filteredCodes.isEmpty && _searchText.isEmpty && noCodesAnywhere) {
@@ -1773,17 +1950,18 @@ class _HomePageState extends State<HomePage> {
         final list = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!anyCodeHasError || selectedTag.isNotEmpty || _isTrashOpen) ...[
+            if (_searchText.isEmpty &&
+                itemCount > 1 &&
+                (!anyCodeHasError ||
+                    selectedTag.isNotEmpty ||
+                    _isTrashOpen)) ...[
               SizedBox(
-                height: 48,
+                height: 46,
                 child: HorizontalScrollArea(
                   builder: (context, scrollController) => ListView.separated(
                     controller: scrollController,
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 2,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     separatorBuilder: (context, index) =>
                         const SizedBox(width: 8),
                     itemCount: itemCount,
@@ -1884,7 +2062,12 @@ class _HomePageState extends State<HomePage> {
                   final gridView = AlignedGridView.count(
                     crossAxisCount: crossAxisCount,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: gridBottomPadding),
+                    padding: EdgeInsets.fromLTRB(
+                      _yolo.layout == CodeLayout.tiles ? 8 : 0,
+                      0,
+                      _yolo.layout == CodeLayout.tiles ? 8 : 0,
+                      gridBottomPadding,
+                    ),
                     itemBuilder: ((context, index) {
                       if (index == 0 && anyCodeHasError) {
                         return CodeErrorWidget(
@@ -1909,6 +2092,7 @@ class _HomePageState extends State<HomePage> {
                         enableDesktopContextActions:
                             PlatformDetector.isDesktop(),
                         selectedCodesBuilder: _selectedCodesForContextMenu,
+                        focusNode: newIndex == 0 ? _firstItemFocusNode : null,
                       );
                     }),
                     itemCount: _filteredCodes.length + indexOffset,
@@ -1935,45 +2119,24 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         );
-        if (!PreferenceService.instance.hasShownCoachMark()) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(child: list),
-              const CoachMarkWidget(),
-            ],
-          );
-        } else if (_showSearchBox) {
-          final searchContent = Column(
-            children: [
-              Expanded(
-                child: _filteredCodes.isNotEmpty
-                    ? AlignedGridView.count(
-                        crossAxisCount: crossAxisCount,
-                        padding: EdgeInsets.only(bottom: gridBottomPadding),
-                        itemBuilder: ((context, index) {
-                          final codeState = _filteredCodes[index];
-                          return CodeWidget(
-                            key: ValueKey('${codeState.hashCode}_$index'),
-                            codeState,
-                            isCompactMode: isCompactMode,
-                            sortKey: _codeSortKey,
-                            enableDesktopContextActions:
-                                PlatformDetector.isDesktop(),
-                            selectedCodesBuilder: _selectedCodesForContextMenu,
-                            focusNode: index == 0 ? _firstItemFocusNode : null,
-                          );
-                        }),
-                        itemCount: _filteredCodes.length,
-                      )
-                    : Center(child: (Text(l10n.noResult))),
+        if (_searchText.isNotEmpty && _filteredCodes.isEmpty) {
+          return Center(
+            child: Text(
+              l10n.noResult,
+              style: TextStyles.large.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ],
+            ),
           );
-          return searchContent;
-        } else {
-          return list;
         }
+        if (PreferenceService.instance.hasShownCoachMark()) return list;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: list),
+            const CoachMarkWidget(),
+          ],
+        );
       }
     } else {
       return const EnteLoadingWidget();
@@ -2317,10 +2480,7 @@ class _HomePageState extends State<HomePage> {
     }
     final colorScheme = getEnteColorScheme(context);
     final theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-    final Color backgroundColor = isDark
-        ? const Color(0x29A75CFF)
-        : const Color(0xFFFBF8FF);
+    final Color backgroundColor = theme.colorScheme.surfaceContainerHighest;
     final Color textColor = colorScheme.textBase;
     final double maxWidth = isDesktop ? 420 : 360;
     final Widget chip = Material(
@@ -2369,51 +2529,65 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Widget _getFab() {
-    final isDesktop = PlatformDetector.isDesktop();
-    return SpeedDial(
-      icon: Icons.add,
-      activeIcon: Icons.close,
-      spacing: 3,
-      childPadding: const EdgeInsets.all(5),
-      spaceBetweenChildren: 4,
-      tooltip: context.strings.addCode,
-      foregroundColor: Theme.of(context).colorScheme.fabForegroundColor,
-      backgroundColor: Theme.of(context).colorScheme.fabBackgroundColor,
-      overlayOpacity: 0.5,
-      overlayColor: Theme.of(context).colorScheme.surface,
-      elevation: 8.0,
-      animationCurve: Curves.elasticInOut,
+  Widget _buildFab() {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (!isDesktop)
-          SpeedDialChild(
-            child: const HugeIcon(icon: HugeIcons.strokeRoundedQrCode),
-            foregroundColor: Theme.of(context).colorScheme.fabForegroundColor,
-            backgroundColor: Theme.of(context).colorScheme.fabBackgroundColor,
-            labelWidget: SpeedDialLabelWidget(context.strings.scanAQrCode),
-            onTap: _redirectToScannerPage,
-          ),
-        SpeedDialChild(
-          child: const Icon(Icons.keyboard_alt_outlined),
-          foregroundColor: Theme.of(context).colorScheme.fabForegroundColor,
-          backgroundColor: Theme.of(context).colorScheme.fabBackgroundColor,
-          labelWidget: SpeedDialLabelWidget(
-            context.strings.enterDetailsManually,
-          ),
-          onTap: _redirectToManualEntryPage,
-        ),
-        if (isDesktop || PlatformDetector.isMobile())
-          SpeedDialChild(
-            child: const HugeIcon(icon: HugeIcons.strokeRoundedAlbum02),
-            backgroundColor: Theme.of(context).colorScheme.fabBackgroundColor,
-            foregroundColor: Theme.of(context).colorScheme.fabForegroundColor,
-            labelWidget: SpeedDialLabelWidget(
-              context.strings.importFromGallery,
+        if (PlatformDetector.isMobile()) ...[
+          Pressable(
+            scale: 0.92,
+            child: SizedBox.square(
+              dimension: 48,
+              child: FloatingActionButton(
+                heroTag: 'scan',
+                tooltip: context.strings.scanAQrCode,
+                elevation: 2,
+                backgroundColor: scheme.secondaryContainer,
+                foregroundColor: scheme.onSecondaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: YoloStyle.radius(17),
+                ),
+                onPressed: _redirectToScannerPage,
+                child: const Icon(Icons.qr_code_scanner_rounded, size: 24),
+              ),
             ),
-            onTap: _importFromGalleryNative,
           ),
+          const SizedBox(height: 10),
+        ],
+        Pressable(
+          scale: 0.92,
+          child: SizedBox.square(
+            dimension: 64,
+            child: FloatingActionButton(
+              heroTag: 'add',
+              tooltip: context.strings.addCode,
+              elevation: 3,
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              shape: RoundedRectangleBorder(borderRadius: YoloStyle.radius(22)),
+              onPressed: _showAddSheet,
+              child: const Icon(Icons.add_rounded, size: 32),
+            ),
+          ),
+        ),
       ],
     );
+  }
+
+  Future<void> _showAddSheet() async {
+    final action = await showAddCodeSheet(context);
+    if (!mounted) return;
+    switch (action) {
+      case AddCodeAction.scan:
+        await _redirectToScannerPage();
+      case AddCodeAction.manual:
+        await _redirectToManualEntryPage();
+      case AddCodeAction.image:
+        await _importFromGalleryNative();
+      case null:
+        return;
+    }
   }
 
   void _handleMultiSelectAction(MultiSelectActionRequestedEvent event) {

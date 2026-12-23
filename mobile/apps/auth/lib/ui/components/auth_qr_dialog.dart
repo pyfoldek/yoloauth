@@ -187,8 +187,8 @@ class AuthQrDialogState extends State<AuthQrDialog> {
                               child: SvgPicture.asset(
                                 'assets/svg/app-logo.svg',
                                 height: 16,
-                                colorFilter: const ColorFilter.mode(
-                                  accentColor,
+                                colorFilter: ColorFilter.mode(
+                                  Theme.of(context).colorScheme.primary,
                                   BlendMode.srcIn,
                                 ),
                               ),

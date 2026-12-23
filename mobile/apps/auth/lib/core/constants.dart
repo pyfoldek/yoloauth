@@ -3,9 +3,6 @@ const int thumbnailQuality = 50;
 const int thumbnailLargeSize = 512;
 const int compressedThumbnailResolution = 1080;
 const int thumbnailDataLimit = 100 * 1024;
-const String sentryDSN =
-    "https://ed4ddd6309b847ba8849935e26e9b648@sentry.ente.io/9";
-
 final Uri githubFeatureRequestUri = Uri.https(
   "github.com",
   "/ente/ente/discussions/categories/enhancements",

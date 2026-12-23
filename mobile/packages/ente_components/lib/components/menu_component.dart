@@ -10,10 +10,11 @@ import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/spacing.dart';
 import 'package:ente_components/theme/text_styles.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
-const double _menuItemVerticalPadding = 9;
-const double _leadingSlotSize = 36;
+double get _menuItemVerticalPadding => YoloStyle.rowPadding;
+const double _leadingSlotSize = 44;
 const double _trailingSlotSize = 36;
 const Duration _loadingDelay = Duration(milliseconds: 300);
 const Duration _successDisplayDuration = Duration(seconds: 1);
@@ -82,7 +83,7 @@ class _MenuComponentState extends State<MenuComponent> {
     final shouldReserveTrailingSlot = _shouldReserveTrailingSlot;
     final surfaceStyle = MenuComponentSurfaceStyle.maybeOf(context);
     final borderRadius =
-        surfaceStyle?.borderRadius ?? BorderRadius.circular(Radii.button);
+        surfaceStyle?.borderRadius ?? YoloStyle.radius(Radii.button);
     return UnconstrainedBox(
       alignment: Alignment.topLeft,
       constrainedAxis: Axis.horizontal,

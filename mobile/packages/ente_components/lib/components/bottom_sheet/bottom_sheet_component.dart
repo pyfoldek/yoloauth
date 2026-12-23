@@ -6,6 +6,7 @@ import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/spacing.dart';
 import 'package:ente_components/theme/text_styles.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -237,10 +238,10 @@ class BottomSheetComponent extends StatelessWidget {
     }
 
     final borderRadius = isDesktop
-        ? BorderRadius.circular(Radii.sheet)
-        : const BorderRadius.only(
-            topLeft: Radius.circular(Radii.bottomSheet),
-            topRight: Radius.circular(Radii.bottomSheet),
+        ? YoloStyle.radius(Radii.sheet)
+        : BorderRadius.only(
+            topLeft: Radius.circular(YoloStyle.corner(Radii.bottomSheet)),
+            topRight: Radius.circular(YoloStyle.corner(Radii.bottomSheet)),
           );
     final safeAreaBody = SafeArea(top: false, child: sheetBody);
     final outlinedBody = borderSide == null

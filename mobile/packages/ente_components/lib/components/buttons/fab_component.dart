@@ -3,6 +3,7 @@ import "dart:async";
 import "package:ente_components/theme/motion.dart";
 import "package:ente_components/theme/text_styles.dart";
 import "package:ente_components/theme/theme.dart";
+import "package:ente_components/theme/yolo_style.dart";
 import "package:flutter/material.dart";
 
 enum FABComponentVariant { primary, secondary, outlined, destructive }
@@ -64,7 +65,7 @@ class _FABComponentState extends State<FABComponent> {
     };
     final foregroundColor = switch (widget.variant) {
       FABComponentVariant.primary ||
-      FABComponentVariant.destructive => colors.specialWhite,
+      FABComponentVariant.destructive => YoloStyle.onColor(backgroundColor),
       FABComponentVariant.secondary ||
       FABComponentVariant.outlined => colors.primary,
     };
@@ -83,16 +84,16 @@ class _FABComponentState extends State<FABComponent> {
           curve: Curves.easeInOutCubic,
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(9999),
+            borderRadius: YoloStyle.radius(22),
           ),
           foregroundDecoration: widget.variant == FABComponentVariant.outlined
               ? BoxDecoration(
                   border: Border.all(color: colors.primaryDark, width: 1),
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: YoloStyle.radius(22),
                 )
               : null,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
             child: Padding(
               padding: switch ((widget.icon, widget.label)) {
                 (_, null) => EdgeInsets.zero,

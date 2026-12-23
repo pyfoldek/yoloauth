@@ -16,14 +16,22 @@ class Network {
   late Dio _dio;
   late Dio _enteDio;
 
-  Future<void> init(BaseConfiguration configuration) async {
+  /// Forks pass [clientName] so requests say who they are without the phone
+  /// model, and [useNativeAdapter] false when the app has no internet access.
+  Future<void> init(
+    BaseConfiguration configuration, {
+    String? clientName,
+    bool useNativeAdapter = true,
+  }) async {
     final bool isMobile = Platform.isAndroid || Platform.isIOS;
     String? ua;
-    if (isMobile) {
-      ua = await userAgent();
-    }
     final packageInfo = await PackageInfo.fromPlatform();
     final version = packageInfo.version;
+    if (isMobile) {
+      ua = clientName != null
+          ? '$clientName/$version (${Platform.isAndroid ? 'Android' : 'iOS'})'
+          : await userAgent();
+    }
     String packageName = packageInfo.packageName;
 
     // Linux reports ente_auth; Windows reports Ente Auth.
@@ -31,6 +39,11 @@ class Network {
       if (packageName == 'ente_auth' || packageName == 'Ente Auth') {
         packageName = 'io.ente.auth';
       }
+    }
+
+    // The server picks the account type (Auth, not Photos) by this name.
+    if (clientName != null) {
+      packageName = configuration.appIdentity.clientPackageName;
     }
 
     if (configuration.isEnteProduction()) {
@@ -74,8 +87,10 @@ class Network {
       ),
     );
 
-    _dio.httpClientAdapter = NativeAdapter();
-    _enteDio.httpClientAdapter = NativeAdapter();
+    if (useNativeAdapter) {
+      _dio.httpClientAdapter = NativeAdapter();
+      _enteDio.httpClientAdapter = NativeAdapter();
+    }
 
     _setupInterceptors(configuration);
 

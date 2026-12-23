@@ -161,7 +161,6 @@ void main() {
     lock.didUnlock();
     await lockFuture;
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
     await _typeKey(tester, LogicalKeyboardKey.keyA, 'a', 'a');
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -169,7 +168,8 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.byType(TextField), findsNothing);
+    expect(homeSearch.focusNode!.hasFocus, isFalse);
+    expect(homeSearch.controller!.text, isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '/');
     await tester.pump();
     expect(
@@ -194,7 +194,14 @@ void main() {
     await _typeKey(tester, LogicalKeyboardKey.keyA, 'a', 'a');
     await _typeKey(tester, LogicalKeyboardKey.slash, '/', 'a/');
     expect(controller.text, 'a/');
-    expect(find.byType(TextField), findsOneWidget);
+    final homeSearch = tester.widget<TextField>(
+      find.descendant(
+        of: find.byType(HomePage),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(homeSearch.focusNode!.hasFocus, isFalse);
+    expect(homeSearch.controller!.text, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });

@@ -1,3 +1,4 @@
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 // Figma: https://www.figma.com/design/BuBNPPytxlVnqfmCUW0mgz/Ente-Visual-Design?node-id=57-6281&view=variables
@@ -135,6 +136,9 @@ class ColorTokens {
     ComponentApp app, {
     Brightness brightness = Brightness.light,
   }) {
+    if (app == ComponentApp.photos || app == ComponentApp.auth) {
+      return YoloStyle.instance.tokens(brightness);
+    }
     final base = brightness == Brightness.dark
         ? colorTokensDark
         : colorTokensLight;

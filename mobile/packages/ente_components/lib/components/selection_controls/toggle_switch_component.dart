@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ente_components/theme/colors.dart';
 import 'package:ente_components/theme/motion.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -96,7 +97,7 @@ class _ToggleSwitchComponentState extends State<ToggleSwitchComponent> {
           ),
         ],
         SizedBox(
-          height: 31,
+          height: 34,
           child: FittedBox(
             fit: BoxFit.contain,
             child: isDarwin
@@ -108,12 +109,14 @@ class _ToggleSwitchComponentState extends State<ToggleSwitchComponent> {
                     onChanged: enabled ? _handleChanged : null,
                   )
                 : Switch(
-                    inactiveTrackColor: colors.fillDark,
+                    inactiveTrackColor: colors.fillDarker,
                     activeTrackColor: colors.primary,
-                    activeThumbColor: colors.specialWhite,
-                    inactiveThumbColor: colors.primary,
+                    activeThumbColor: YoloStyle.onColor(colors.primary),
+                    inactiveThumbColor: colors.textLighter,
                     trackOutlineColor: WidgetStateColor.resolveWith(
-                      (_) => enabled ? colors.primary : colors.strokeFaint,
+                      (states) => states.contains(WidgetState.selected)
+                          ? Colors.transparent
+                          : colors.textLighter,
                     ),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     value: selected,

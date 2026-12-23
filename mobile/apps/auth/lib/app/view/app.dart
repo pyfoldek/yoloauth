@@ -7,10 +7,9 @@ import 'package:ente_auth/locale.dart';
 import 'package:ente_auth/onboarding/view/onboarding_page.dart';
 import 'package:ente_auth/services/auth_theme_preferences.dart';
 import 'package:ente_auth/services/authenticator_service.dart';
-import 'package:ente_auth/services/update_service.dart';
 import 'package:ente_auth/services/window_listener_service.dart';
 import 'package:ente_auth/ui/home_page.dart';
-import 'package:ente_auth/ui/settings/app_update_sheet.dart';
+import 'package:ente_components/ente_components.dart';
 import 'package:ente_events/event_bus.dart';
 import 'package:ente_events/models/signed_in_event.dart';
 import 'package:ente_events/models/signed_out_event.dart';
@@ -35,7 +34,8 @@ class App extends StatefulWidget {
   }
 
   static ThemeMode themeModeOf(BuildContext context) {
-    return context.findAncestorStateOfType<_AppState>()!._themeMode;
+    return context.findAncestorStateOfType<_AppState>()?._themeMode ??
+        ThemeMode.system;
   }
 
   static Future<void> setThemeMode(BuildContext context, ThemeMode themeMode) {
@@ -86,24 +86,17 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       }
     });
     locale = widget.locale;
-    UpdateService.instance.shouldShowUpdatePrompt().then((shouldUpdate) {
-      if (shouldUpdate) {
-        Future.delayed(Duration.zero, () {
-          if (!mounted) return;
-          unawaited(
-            showAppUpdateSheet(
-              context,
-              latestVersionInfo: UpdateService.instance.getLatestVersionInfo()!,
-            ),
-          );
-        });
-      }
-    });
+    YoloStyle.instance.addListener(_onStyleChanged);
     super.initState();
+  }
+
+  void _onStyleChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    YoloStyle.instance.removeListener(_onStyleChanged);
     super.dispose();
 
     _signedOutEvent.cancel();
@@ -122,7 +115,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "ente",
+      title: "YoloAuth",
       themeMode: _themeMode,
       theme: lightThemeData,
       darkTheme: darkThemeData,

@@ -1,115 +1,168 @@
-import 'dart:async';
-import 'dart:io';
+import 'dart:math';
 
-import 'package:ente_auth/theme/ente_theme.dart';
+import 'package:ente_auth/yolo/code_clock.dart';
+import 'package:ente_auth/yolo/yolo_settings.dart';
 import 'package:flutter/material.dart';
 
-class CodeTimerProgress extends StatefulWidget {
-  final int period;
-  final bool isCompactMode;
-  final int timeOffsetInMilliseconds;
+/// Time left for a code, repainted by the shared [CodeClock].
+class CodeTimerProgress extends StatelessWidget {
   const CodeTimerProgress({
     super.key,
     required this.period,
-    this.isCompactMode = false,
-    this.timeOffsetInMilliseconds = 0,
+    this.style = TimerStyle.ring,
+    this.size = 44,
   });
 
-  @override
-  State<CodeTimerProgress> createState() => _CodeTimerProgressState();
-}
+  final int period;
+  final TimerStyle style;
 
-class _CodeTimerProgressState extends State<CodeTimerProgress> {
-  late final Timer _timer;
-  late final ValueNotifier<double> _progress;
-  late final int _periodInMilii;
-
-  final int _updateIntervalMs = (Platform.isAndroid || Platform.isIOS)
-      ? 16
-      : 500;
-
-  @override
-  void initState() {
-    super.initState();
-    _periodInMilii = widget.period * 1000;
-    _progress = ValueNotifier<double>(0.0);
-    _updateTimeRemaining(DateTime.now().millisecondsSinceEpoch);
-
-    _timer = Timer.periodic(Duration(milliseconds: _updateIntervalMs), (timer) {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      _updateTimeRemaining(now);
-    });
-  }
-
-  void _updateTimeRemaining(int currentMilliSeconds) {
-    final elapsed =
-        (currentMilliSeconds + widget.timeOffsetInMilliseconds) %
-        _periodInMilii;
-    final timeRemaining = _periodInMilii - elapsed;
-    _progress.value = timeRemaining / _periodInMilii;
-  }
-
-  @override
-  void didUpdateWidget(covariant CodeTimerProgress oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.period != widget.period) {
-      _periodInMilii = widget.period * 1000;
-      _updateTimeRemaining(DateTime.now().millisecondsSinceEpoch);
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    _progress.dispose();
-    super.dispose();
-  }
+  /// Diameter of the ring or height of the bar.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: widget.isCompactMode ? 1 : 3,
-      width: double.infinity,
-      child: ValueListenableBuilder<double>(
-        valueListenable: _progress,
-        builder: (context, progress, _) {
-          return CustomPaint(
-            key: Key(progress.toString()),
-            painter: _ProgressPainter(
-              progress: progress,
-              color: progress > 0.4
-                  ? getEnteColorScheme(context).primary700
-                  : Colors.orange,
-            ),
-          );
+    final scheme = Theme.of(context).colorScheme;
+    final painter = CodeTimerPainter(
+      period: period,
+      style: style,
+      color: scheme.primary,
+      urgentColor: scheme.error,
+      trackColor: scheme.onSurface.withValues(alpha: 0.1),
+      textColor: scheme.onSurface,
+    );
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: switch (style) {
+          TimerStyle.none => const SizedBox.shrink(),
+          TimerStyle.ring => CustomPaint(
+            size: Size.square(size),
+            painter: painter,
+          ),
+          TimerStyle.bar => CustomPaint(
+            size: Size(double.infinity, size),
+            painter: painter,
+          ),
+          TimerStyle.fill => CustomPaint(size: Size.infinite, painter: painter),
         },
       ),
     );
   }
 }
 
-class _ProgressPainter extends CustomPainter {
-  final double progress;
-  final Color color;
+class CodeTimerPainter extends CustomPainter {
+  CodeTimerPainter({
+    required this.period,
+    required this.style,
+    required this.color,
+    required this.urgentColor,
+    required this.trackColor,
+    required this.textColor,
+  }) : super(repaint: CodeClock.instance);
 
-  const _ProgressPainter({required this.progress, required this.color});
+  static const urgentMs = 5000;
+
+  final int period;
+  final TimerStyle style;
+  final Color color;
+  final Color urgentColor;
+  final Color trackColor;
+  final Color textColor;
+
+  TextPainter? _label;
+  int _labelSeconds = -1;
+  bool _labelUrgent = false;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
+    if (period <= 0) return;
+    final remaining = CodeClock.remainingAt(CodeClock.instance.now, period);
+    final progress = remaining / (period * 1000);
+    final urgent = remaining <= urgentMs;
+    final paint = Paint()..color = urgent ? urgentColor : color;
+    switch (style) {
+      case TimerStyle.none:
+        return;
+      case TimerStyle.ring:
+        _paintRing(canvas, size, paint, progress, remaining, urgent);
+      case TimerStyle.bar:
+        final radius = Radius.circular(size.height / 2);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Offset.zero & size, radius),
+          Paint()..color = trackColor,
+        );
+        final width = max(size.height, size.width * progress);
+        canvas.drawRRect(
+          RRect.fromLTRBR(0, 0, width, size.height, radius),
+          paint,
+        );
+      case TimerStyle.fill:
+        paint.color = paint.color.withValues(alpha: 0.14);
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, size.width * progress, size.height),
+          paint,
+        );
+    }
+  }
 
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.width * progress, size.height),
-      const Radius.circular(2),
+  void _paintRing(
+    Canvas canvas,
+    Size size,
+    Paint paint,
+    double progress,
+    int remaining,
+    bool urgent,
+  ) {
+    final stroke = size.width * 0.1;
+    final center = size.center(Offset.zero);
+    final radius = (size.width - stroke) / 2;
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = trackColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -pi / 2,
+      2 * pi * progress,
+      false,
+      paint,
     );
 
-    canvas.drawRRect(rect, paint);
+    final seconds = (remaining / 1000).ceil();
+    if (_label == null || seconds != _labelSeconds || urgent != _labelUrgent) {
+      _label?.dispose();
+      _label = TextPainter(
+        text: TextSpan(
+          text: '$seconds',
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: size.width * 0.34,
+            fontWeight: FontWeight.w700,
+            color: urgent ? urgentColor : textColor,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      _labelSeconds = seconds;
+      _labelUrgent = urgent;
+    }
+    final label = _label!;
+    label.paint(canvas, center - Offset(label.width / 2, label.height / 2));
   }
 
   @override
-  bool shouldRepaint(_ProgressPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.color != color;
-  }
+  bool shouldRepaint(CodeTimerPainter old) =>
+      old.period != period ||
+      old.style != style ||
+      old.color != color ||
+      old.trackColor != trackColor ||
+      old.textColor != textColor;
 }

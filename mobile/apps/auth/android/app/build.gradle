@@ -37,6 +37,7 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        offline.res.srcDirs += 'src/yolo/res'
     }
 
     lintOptions {
@@ -52,6 +53,7 @@ android {
         versionName flutterVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
+        manifestPlaceholders += [appLabel: "Ente Auth"]
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
         }
@@ -77,6 +79,17 @@ android {
         }
         fdroid {
             dimension "default"
+        }
+        yolo {
+            dimension "default"
+            applicationId "org.pyfold.yoloauth"
+            manifestPlaceholders += [appLabel: "YoloAuth"]
+        }
+        // Same app without the INTERNET permission.
+        offline {
+            dimension "default"
+            applicationId "org.pyfold.yoloauth.offline"
+            manifestPlaceholders += [appLabel: "YoloAuth Offline"]
         }
     }
 

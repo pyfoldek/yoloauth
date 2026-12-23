@@ -1,5 +1,5 @@
-import 'package:ente_auth/theme/colors.dart';
 import 'package:ente_auth/theme/ente_theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 enum RoundedButtonType { primary, secondary, primaryInverse, secondaryInverse }
@@ -21,19 +21,14 @@ class RoundedButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = getEnteTextTheme(context);
-    final colorScheme = getEnteColorScheme(context);
-    final isDarkTheme = !colorScheme.isLightTheme;
+    final scheme = Theme.of(context).colorScheme;
 
     final (backgroundColor, textColor) = switch (type) {
-      RoundedButtonType.primary => (accentColor, Colors.white),
-      RoundedButtonType.secondary => (
-        isDarkTheme ? const Color(0x29A75CFF) : const Color(0x0AA75CFF),
-        colorScheme.textBase,
-      ),
-      RoundedButtonType.primaryInverse => (Colors.white, accentColor),
-      RoundedButtonType.secondaryInverse => (
-        Colors.white.withValues(alpha: 0.2),
-        Colors.white,
+      RoundedButtonType.primary ||
+      RoundedButtonType.primaryInverse => (scheme.primary, scheme.onPrimary),
+      RoundedButtonType.secondary || RoundedButtonType.secondaryInverse => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
       ),
     };
 
@@ -45,9 +40,7 @@ class RoundedButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 18),
         decoration: ShapeDecoration(
           color: backgroundColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: YoloStyle.radius(28)),
         ),
         child: Center(
           child: Text(

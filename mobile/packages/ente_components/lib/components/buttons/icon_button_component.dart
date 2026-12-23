@@ -6,6 +6,7 @@ import 'package:ente_components/theme/motion.dart';
 import 'package:ente_components/theme/radii.dart';
 import 'package:ente_components/theme/spacing.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -90,7 +91,7 @@ class _IconButtonComponentState extends State<IconButtonComponent>
     final colors = _colors(context);
     final radius = widget.variant == IconButtonComponentVariant.circular
         ? BorderRadius.circular(35)
-        : BorderRadius.circular(Radii.md);
+        : YoloStyle.radius(widget.size / 2);
 
     Widget button = SizedBox(
       width: widget.size,
@@ -418,7 +419,7 @@ class _IconButtonComponentState extends State<IconButtonComponent>
       return colors.primary;
     }
     if (widget.variant == IconButtonComponentVariant.green && !isDisabled) {
-      return colors.specialWhite;
+      return YoloStyle.onColor(colors.primary);
     }
     if (widget.variant == IconButtonComponentVariant.unfilled ||
         widget.variant == IconButtonComponentVariant.secondary) {
@@ -428,8 +429,8 @@ class _IconButtonComponentState extends State<IconButtonComponent>
   }
 }
 
-const double _defaultButtonSize = 36;
-const double _defaultIconSize = IconSizes.small;
+const double _defaultButtonSize = 46;
+const double _defaultIconSize = 22;
 
 class _ResolvedIconButtonColors {
   const _ResolvedIconButtonColors({

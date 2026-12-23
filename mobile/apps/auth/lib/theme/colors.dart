@@ -1,3 +1,4 @@
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 class EnteColorScheme {
@@ -61,7 +62,7 @@ class EnteColorScheme {
   final Color gradientButtonBgColor;
   final List<Color> gradientButtonBgColors;
 
-  bool get isLightTheme => backgroundBase == backgroundBaseLight;
+  final bool isLightTheme;
 
   const EnteColorScheme(
     this.backgroundBase,
@@ -91,6 +92,7 @@ class EnteColorScheme {
     this.tagChipSelectedGradient,
     this.tagChipUnselectedGradient,
     this.pinnedBgColor, {
+    required this.isLightTheme,
     this.tagChipSelectedColor = _tagChipSelectedColor,
     this.tagTextUnselectedColor = _tagTextUnselectedColor,
     this.deleteTagIconColor = _deleteTagIconColor,
@@ -115,67 +117,75 @@ class EnteColorScheme {
   });
 }
 
-const EnteColorScheme lightScheme = EnteColorScheme(
-  backgroundBaseLight,
-  backgroundElevatedLight,
-  backgroundElevated2Light,
-  backdropBaseLight,
-  backdropMutedLight,
-  backdropFaintLight,
-  textBaseLight,
-  textMutedLight,
-  textFaintLight,
-  fillBaseLight,
-  fillBasePressedLight,
-  fillMutedLight,
-  fillFaintLight,
-  fillFaintPressedLight,
-  strokeBaseLight,
-  strokeMutedLight,
-  strokeFaintLight,
-  strokeFainterLight,
-  blurStrokeBaseLight,
-  blurStrokeFaintLight,
-  blurStrokePressedLight,
-  avatarLight,
-  _iconButtonBrightColor,
-  _tagChipUnselectedColorLight,
-  _tagChipSelectedGradientLight,
-  _tagChipUnselectedGradientLight,
-  _pinnedBgColorLight,
-);
+EnteColorScheme get lightScheme => _schemeFor(Brightness.light);
 
-const EnteColorScheme darkScheme = EnteColorScheme(
-  backgroundBaseDark,
-  backgroundElevatedDark,
-  backgroundElevated2Dark,
-  backdropBaseDark,
-  backdropMutedDark,
-  backdropFaintDark,
-  textBaseDark,
-  textMutedDark,
-  textFaintDark,
-  fillBaseDark,
-  fillBasePressedDark,
-  fillMutedDark,
-  fillFaintDark,
-  fillFaintPressedDark,
-  strokeBaseDark,
-  strokeMutedDark,
-  strokeFaintDark,
-  strokeFainterDark,
-  blurStrokeBaseDark,
-  blurStrokeFaintDark,
-  blurStrokePressedDark,
-  avatarDark,
-  _iconButtonDarkColor,
-  _tagChipUnselectedColorDark,
-  _tagChipSelectedGradientDark,
-  _tagChipUnselectedGradientDark,
-  _pinnedBgColorDark,
-);
+EnteColorScheme get darkScheme => _schemeFor(Brightness.dark);
 
-const accentColor = Color(0xFF8F33D6);
+final Map<Brightness, EnteColorScheme> _schemes = {};
+int _schemesRevision = -1;
+
+EnteColorScheme _schemeFor(Brightness brightness) {
+  final style = YoloStyle.instance;
+  if (_schemesRevision != style.revision) {
+    _schemes.clear();
+    _schemesRevision = style.revision;
+  }
+  return _schemes[brightness] ??= _fromScheme(style.scheme(brightness));
+}
+
+EnteColorScheme _fromScheme(ColorScheme s) {
+  final light = s.brightness == Brightness.light;
+  return EnteColorScheme(
+    s.surface,
+    s.surfaceContainer,
+    s.surfaceContainerHigh,
+    s.surface.withValues(alpha: 0.92),
+    s.surface.withValues(alpha: 0.75),
+    s.surface.withValues(alpha: 0.3),
+    s.onSurface,
+    s.onSurfaceVariant,
+    s.outline,
+    s.onSurface,
+    s.onSurface.withValues(alpha: 0.88),
+    s.surfaceContainerHighest,
+    s.surfaceContainer,
+    s.surfaceContainerHigh,
+    s.onSurface,
+    s.outline.withValues(alpha: 0.5),
+    s.outlineVariant.withValues(alpha: 0.6),
+    s.outlineVariant.withValues(alpha: 0.35),
+    s.onSurface.withValues(alpha: 0.8),
+    s.outlineVariant.withValues(alpha: 0.3),
+    s.onSurface.withValues(alpha: 0.5),
+    light ? avatarLight : avatarDark,
+    s.primary,
+    s.surfaceContainer,
+    [s.primary, s.tertiary],
+    [s.primaryContainer, s.tertiaryContainer],
+    s.primaryContainer,
+    tagChipSelectedColor: s.primary,
+    tagTextUnselectedColor: s.onSurface,
+    deleteTagIconColor: s.error,
+    deleteTagTextColor: s.error,
+    errorCodeProgressColor: s.error,
+    infoIconColor: s.error,
+    errorCardTextColor: s.error,
+    deleteCodeTextColor: s.error,
+    pinnedCardBoxShadow: const [],
+    gradientButtonBgColor: s.primary,
+    gradientButtonBgColors: [s.primary, s.tertiary],
+    primaryGreen: s.primary,
+    primary700: s.primary,
+    primary500: s.primary,
+    primary400: s.primary,
+    primary300: s.primary,
+    warning700: s.error,
+    warning800: s.error,
+    warning500: s.error,
+    warning400: s.error,
+    isLightTheme: light,
+  );
+}
 
 const Color qrBoxColor = Color.fromRGBO(245, 245, 247, 1);
 
@@ -234,19 +244,14 @@ const Color blurStrokePressedDark = Color.fromRGBO(255, 255, 255, 0.50);
 const Color _primaryGreen = Color.fromRGBO(29, 185, 84, 1);
 
 const Color _primary700 = Color(0xFF722ED1);
-const Color _primary500 = accentColor;
+const Color _primary500 = Color(0xFF6750A4);
 const Color _primary400 = Color(0xFF7A29C1);
 const Color _primary300 = Color(0xFF984DF4);
-
-const Color _iconButtonBrightColor = Color.fromRGBO(130, 50, 225, 1);
-const Color _iconButtonDarkColor = Color.fromRGBO(255, 150, 16, 1);
 
 const Color _warning700 = Color.fromRGBO(245, 52, 52, 1);
 const Color _warning500 = Color.fromRGBO(255, 101, 101, 1);
 const Color _warning800 = Color(0xFFF53434);
 const Color warning500 = Color.fromRGBO(255, 101, 101, 1);
-// ignore: unused_element
-const Color _warning400 = Color.fromRGBO(255, 111, 111, 1);
 
 const Color _caution500 = Color.fromRGBO(255, 194, 71, 1);
 
@@ -302,31 +307,11 @@ const List<Color> avatarDark = [
   Color.fromRGBO(120, 181, 167, 1),
 ];
 
-const Color _tagChipUnselectedColorLight = Color(0xFFFCF5FF);
-const Color _tagChipUnselectedColorDark = Color(0xFF1C0F22);
-const List<Color> _tagChipUnselectedGradientLight = [
-  Color(0x33AD00FF),
-  Color(0x338609C2),
-];
-const List<Color> _tagChipUnselectedGradientDark = [
-  Color(0xFFAD00FF),
-  Color(0x87A269BD),
-];
 const Color _tagChipSelectedColor = Color(0xFF722ED1);
-const List<Color> _tagChipSelectedGradientLight = [
-  Color(0xFFB37FEB),
-  Color(0xFFAE40E3),
-];
-const List<Color> _tagChipSelectedGradientDark = [
-  Color(0xFFB37FEB),
-  Color(0x87AE40E3),
-];
 const Color _tagTextUnselectedColor = Color(0xFF8232E1);
 const Color _deleteTagIconColor = Color(0xFFF53434);
 const Color _deleteTagTextColor = Color(0xFFF53434);
 
-const Color _pinnedBgColorLight = Color(0xFFF9ECFF);
-const Color _pinnedBgColorDark = Color(0xFF390C4F);
 const Color _errorCodeProgressColor = Color(0xFFF53434);
 const Color _infoIconColor = Color(0xFFF53434);
 const Color _errorCardTextColor = Color(0xFFF53434);

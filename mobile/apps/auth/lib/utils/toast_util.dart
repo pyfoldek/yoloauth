@@ -11,7 +11,8 @@ void showToast(
   String message, {
   toastLength = Toast.LENGTH_LONG,
   iOSDismissOnTap = true,
-  double mobileBottomMargin = 16,
+  // Clears the floating navigation bar.
+  double mobileBottomMargin = 100,
 }) async {
   final bool isMobile = PlatformDetector.isMobile();
 
