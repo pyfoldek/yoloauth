@@ -124,6 +124,15 @@ android {
 }
 
 androidComponents {
+    // Flutter code is built for arm64 only; plugins still bring other ABIs,
+    // which would let the app install on phones where it cannot start.
+    ["yolo", "offline"].each { flavor ->
+        onVariants(selector().withFlavor("default", flavor)) { variant ->
+            variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**")
+            variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        }
+    }
+
     onVariants(selector().withFlavor("default", "independent")) { variant ->
         // Compress native libraries for direct APK distribution:
         // https://developer.android.com/build/releases/agp-4-2-0-release-notes#compress-native-libs-dsl
