@@ -10,7 +10,6 @@ environment:
 dependencies:
   app_links: 6.4.1
   archive: 4.0.9
-  auto_size_text: 3.0.0
   backup_exclusion:
     path: ../../packages/backup_exclusion
   base32: 2.1.3
@@ -20,8 +19,6 @@ dependencies:
   connectivity_plus: 6.1.4
   convert: 3.1.2
   dio: 5.9.2
-  dots_indicator: 4.0.1
-  dotted_border: 3.1.0
   dropdown_button2: 2.3.9
   email_validator: 3.0.0
   ente_account_deletion:
@@ -48,8 +45,6 @@ dependencies:
     path: ../../packages/lock_screen
   ente_logging:
     path: ../../packages/logging
-  ente_mail:
-    path: ../../packages/mail
   ente_network:
     path: ../../packages/network
   ente_pure_utils:
@@ -130,7 +125,6 @@ dependencies:
   sqlite3_flutter_libs: 0.5.41
   steam_totp: 0.0.2
   step_progress_indicator: 1.0.2
-  styled_text: 8.1.0
   tray_manager: 0.5.2
   url_launcher: 6.3.2
   url_launcher_ios: 6.4.1

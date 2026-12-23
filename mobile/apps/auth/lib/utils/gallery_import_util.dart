@@ -187,7 +187,6 @@ Future<GalleryImportResult?> pickCodeFromImage(
             context,
             l10n.invalidQRCode,
             l10n.errorInvalidQRCodeBody,
-            showContactSupport: false,
           );
           return null;
         }
@@ -198,7 +197,6 @@ Future<GalleryImportResult?> pickCodeFromImage(
           context,
           l10n.errorNoQRCode,
           qrResult.error ?? l10n.errorNoQRCode,
-          showContactSupport: false,
         );
         return null;
       }

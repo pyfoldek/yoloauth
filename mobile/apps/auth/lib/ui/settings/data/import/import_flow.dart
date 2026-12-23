@@ -137,12 +137,7 @@ Future<void> _showImportEntryParseError(
   );
   if (result?.action != ButtonAction.first || !context.mounted) return;
 
-  await showErrorDialog(
-    context,
-    'Failed import entry',
-    error.details,
-    showContactSupport: false,
-  );
+  await showErrorDialog(context, 'Failed import entry', error.details);
 }
 
 Future<String?> promptForImportPassword(

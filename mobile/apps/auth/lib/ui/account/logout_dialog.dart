@@ -19,7 +19,6 @@ Future<void> autoLogoutAlert(BuildContext context) async {
       l10n.sessionExpired,
       l10n.pleaseLoginAgain,
       isDismissable: false,
-      showContactSupport: false,
       dismissButtonLabel: l10n.ok,
       useRootNavigator: true,
     );

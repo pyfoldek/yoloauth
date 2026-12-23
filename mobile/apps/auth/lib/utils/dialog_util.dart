@@ -26,7 +26,6 @@ Future<ButtonResult?> showErrorDialog(
   String title,
   String? body, {
   bool isDismissable = true,
-  bool showContactSupport = true,
   String dismissButtonLabel = "OK",
   bool useRootNavigator = false,
 }) async {
@@ -37,16 +36,6 @@ Future<ButtonResult?> showErrorDialog(
     isDismissible: isDismissable,
     useRootNavigator: useRootNavigator,
     buttons: [
-      if (showContactSupport)
-        ButtonWidget(
-          buttonType: ButtonType.primary,
-          labelText: context.strings.contactSupport,
-          isInAlert: true,
-          buttonAction: ButtonAction.first,
-          onTap: () async {
-            await sendEmail(context, to: "support@ente.com", body: body);
-          },
-        ),
       ButtonWidget(
         buttonType: ButtonType.secondary,
         labelText: dismissButtonLabel,
@@ -185,14 +174,10 @@ Future<ButtonResult?> showGenericErrorDialog({
         ),
       ButtonWidget(
         buttonType: ButtonType.secondary,
-        labelText: context.strings.contactSupport,
+        labelText: context.strings.exportLogs,
         buttonAction: ButtonAction.second,
         onTap: () async {
-          await sendLogs(
-            context,
-            context.strings.contactSupport,
-            postShare: () {},
-          );
+          await showLogActions(context, context.strings.exportLogs);
         },
       ),
     ],
