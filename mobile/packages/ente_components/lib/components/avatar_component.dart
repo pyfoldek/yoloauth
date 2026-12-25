@@ -90,7 +90,7 @@ enum AvatarComponentSize {
     dimension: 56,
     borderWidth: 2,
     iconSize: 24,
-    textStyle: TextStyles.h2,
+    textStyle: TextStyles.plainH2,
   );
 
   const AvatarComponentSize({

@@ -49,6 +49,7 @@ class YoloStyle extends ChangeNotifier {
   bool _amoled = false;
   double _cornerScale = 1;
   int _density = 1;
+  bool _material = false;
 
   final Map<Brightness, ColorScheme> _schemes = {};
   final Map<Brightness, ColorTokens> _tokens = {};
@@ -62,6 +63,9 @@ class YoloStyle extends ChangeNotifier {
   bool get amoled => _amoled;
   double get cornerScale => _cornerScale;
 
+  /// The look before neobrutalism: no outlines and soft colours.
+  bool get material => _material;
+
   /// 0 is compact, 1 is regular, 2 is spacious.
   int get density => _density;
 
@@ -71,6 +75,7 @@ class YoloStyle extends ChangeNotifier {
     bool? amoled,
     double? cornerScale,
     int? density,
+    bool? material,
   }) {
     final nextCorner = (cornerScale ?? _cornerScale).clamp(
       minCornerScale,
@@ -81,7 +86,8 @@ class YoloStyle extends ChangeNotifier {
         (variant ?? _variant) == _variant &&
         (amoled ?? _amoled) == _amoled &&
         nextCorner == _cornerScale &&
-        nextDensity == _density) {
+        nextDensity == _density &&
+        (material ?? _material) == _material) {
       return;
     }
     _seed = seed ?? _seed;
@@ -89,6 +95,7 @@ class YoloStyle extends ChangeNotifier {
     _amoled = amoled ?? _amoled;
     _cornerScale = nextCorner;
     _density = nextDensity;
+    _material = material ?? _material;
     _schemes.clear();
     _tokens.clear();
     _revision++;
@@ -124,6 +131,7 @@ class YoloStyle extends ChangeNotifier {
       brightness: brightness,
       dynamicSchemeVariant: _variant.scheme,
     );
+    if (_material) return _buildMaterial(base);
     // The variant decides which accent the paints are made from.
     return YoloPaints.scheme(
       base,
@@ -132,9 +140,25 @@ class YoloStyle extends ChangeNotifier {
     );
   }
 
-  /// The line around cards and buttons.
-  static BorderSide line(Brightness brightness) =>
-      BorderSide(color: YoloPaints.line(brightness), width: 2);
+  ColorScheme _buildMaterial(ColorScheme base) {
+    if (base.brightness == Brightness.light || !_amoled) return base;
+    Color deepen(Color color, double amount) =>
+        Color.lerp(color, Colors.black, amount)!;
+    return base.copyWith(
+      surface: Colors.black,
+      surfaceDim: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: deepen(base.surfaceContainerLow, 0.55),
+      surfaceContainer: deepen(base.surfaceContainer, 0.45),
+      surfaceContainerHigh: deepen(base.surfaceContainerHigh, 0.35),
+      surfaceContainerHighest: deepen(base.surfaceContainerHighest, 0.25),
+    );
+  }
+
+  /// The line around cards and buttons; Material has none.
+  static BorderSide line(Brightness brightness) => instance._material
+      ? BorderSide.none
+      : BorderSide(color: YoloPaints.line(brightness), width: 2);
 
   ColorTokens _buildTokens(Brightness brightness) {
     final s = scheme(brightness);

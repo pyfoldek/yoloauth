@@ -113,8 +113,12 @@ class _ToggleSwitchComponentState extends State<ToggleSwitchComponent> {
                     activeTrackColor: colors.primary,
                     activeThumbColor: YoloStyle.onColor(colors.primary),
                     inactiveThumbColor: colors.textLighter,
-                    trackOutlineColor: WidgetStatePropertyAll(
-                      YoloStyle.line(Theme.of(context).brightness).color,
+                    trackOutlineColor: WidgetStateProperty.resolveWith(
+                      (states) => !YoloStyle.instance.material
+                          ? YoloStyle.line(Theme.of(context).brightness).color
+                          : states.contains(WidgetState.selected)
+                          ? Colors.transparent
+                          : colors.textLighter,
                     ),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     value: selected,

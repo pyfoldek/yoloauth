@@ -69,10 +69,17 @@ class SettingsItem extends StatelessWidget {
 
   Widget? _buildLeading(ColorTokens colors) {
     if (icon == null && svgIconPath == null) return null;
+    final material = YoloStyle.instance.material;
     final background = isDestructive
         ? colors.warningLight
+        : material
+        ? colors.primaryLight
         : YoloPaints.of(title.codeUnits.fold(0, (sum, unit) => sum + unit));
-    const foreground = YoloPaints.ink;
+    final foreground = !material
+        ? YoloPaints.ink
+        : isDestructive
+        ? colors.warning
+        : YoloStyle.onColor(background);
     return Container(
       width: 44,
       height: 44,
@@ -80,7 +87,9 @@ class SettingsItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: YoloStyle.radius(15),
-        border: Border.all(color: YoloPaints.ink, width: 2),
+        border: material
+            ? null
+            : Border.all(color: YoloPaints.ink, width: 2),
       ),
       child: icon != null
           ? HugeIcon(icon: icon!, color: foreground, size: 23, strokeWidth: 2)

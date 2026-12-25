@@ -846,7 +846,7 @@ const _titleTooltipShowDuration = Duration(seconds: 3);
 const _collapsedEyebrowGap = 6.0;
 const _minimumCollapsedTitleWidth = 24.0;
 
-final _expandedEyebrowStyle = TextStyles.display2.copyWith(
+TextStyle get _expandedEyebrowStyle => TextStyles.display2.copyWith(
   fontSize: 16,
   height: 30 / 16,
 );

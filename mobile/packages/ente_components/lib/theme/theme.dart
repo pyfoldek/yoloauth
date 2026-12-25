@@ -57,7 +57,7 @@ class ComponentTheme {
         error: colors.warning,
         surface: colors.backgroundBase,
       ),
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         headlineLarge: TextStyles.h1,
         headlineMedium: TextStyles.h2,
         titleLarge: TextStyles.large,

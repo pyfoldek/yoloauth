@@ -1,3 +1,4 @@
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,7 @@ class TabTitle extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyles.h1.copyWith(
-        fontSize: 27,
+        fontSize: YoloStyle.instance.material ? 32 : 27,
         height: 1.2,
         letterSpacing: -0.5,
         color: Theme.of(context).colorScheme.onSurface,

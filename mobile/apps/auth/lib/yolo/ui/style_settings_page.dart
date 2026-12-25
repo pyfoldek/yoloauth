@@ -39,6 +39,16 @@ class _StyleSettingsPageState extends State<StyleSettingsPage> {
       title: _t('Стиль', 'Style'),
       children: [
         _Preview(key: ValueKey(_settings.layout)),
+        _title(_t('Дизайн', 'Design')),
+        _card([
+          ChoiceChips(
+            values: const [false, true],
+            selected: _style.material,
+            label: (material) => material ? 'Material' : _t('Новый', 'New'),
+            onSelected: (material) =>
+                setState(() => _settings.setStyle(material: material)),
+          ),
+        ]),
         _title(_t('Тема', 'Theme')),
         _card([
           ChoiceChips<ThemeMode>(

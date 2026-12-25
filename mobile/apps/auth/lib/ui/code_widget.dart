@@ -183,7 +183,7 @@ class _CodeWidgetState extends State<CodeWidget> {
   Color _cardColor(ColorScheme scheme, bool isSelected) {
     if (isSelected) {
       // The paint is bright in both themes, white text would vanish on it.
-      return scheme.brightness == Brightness.dark
+      return scheme.brightness == Brightness.dark && !YoloStyle.instance.material
           ? scheme.surfaceContainerHighest
           : scheme.primaryContainer;
     }

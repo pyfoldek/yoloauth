@@ -34,6 +34,8 @@ class YoloNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final material = YoloStyle.instance.material;
     final radius = YoloStyle.corner(height / 2);
     final count = items.length;
     final position = selectedIndex * 2 / (count - 1) - 1;
@@ -42,11 +44,20 @@ class YoloNavBar extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 420),
       padding: const EdgeInsets.all(_inset),
       decoration: BoxDecoration(
-        color: YoloPaints.dock,
+        color: material ? scheme.surfaceContainerHigh : YoloPaints.dock,
         borderRadius: BorderRadius.circular(radius),
         border: Border.fromBorderSide(
           YoloStyle.line(Theme.of(context).brightness),
         ),
+        boxShadow: material
+            ? const [
+                BoxShadow(
+                  color: Color(0x40000000),
+                  offset: Offset(0, 6),
+                  blurRadius: 18,
+                ),
+              ]
+            : null,
       ),
       child: Stack(
         children: [
@@ -59,7 +70,7 @@ class YoloNavBar extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: material ? scheme.primaryContainer : Colors.white,
                   borderRadius: BorderRadius.circular(
                     (radius - _inset).clamp(0, double.infinity),
                   ),
@@ -80,7 +91,10 @@ class YoloNavBar extends StatelessWidget {
 
   Widget _button(BuildContext context, YoloNavItem item, int index) {
     final selected = index == selectedIndex;
-    final color = selected ? YoloPaints.ink : Colors.white;
+    final scheme = Theme.of(context).colorScheme;
+    final color = YoloStyle.instance.material
+        ? (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)
+        : (selected ? YoloPaints.ink : Colors.white);
     return Semantics(
       button: true,
       selected: selected,

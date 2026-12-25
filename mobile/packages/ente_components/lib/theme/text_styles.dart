@@ -1,3 +1,4 @@
+import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 
 // Figma: https://www.figma.com/design/BuBNPPytxlVnqfmCUW0mgz/Ente-Visual-Design?node-id=7672-54672&m=dev
@@ -18,7 +19,7 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const display2 = TextStyle(
+  static const _wideDisplay2 = TextStyle(
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 25,
@@ -27,7 +28,19 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const h1 = TextStyle(
+  static const plainDisplay2 = TextStyle(
+    fontFamily: fontFamily,
+    package: fontPackage,
+    fontSize: 30,
+    height: 36 / 30,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0,
+  );
+
+  static TextStyle get display2 =>
+      YoloStyle.instance.material ? plainDisplay2 : _wideDisplay2;
+
+  static const _wideH1 = TextStyle(
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 21,
@@ -36,7 +49,19 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const h1Bold = TextStyle(
+  static const plainH1 = TextStyle(
+    fontFamily: fontFamily,
+    package: fontPackage,
+    fontSize: 24,
+    height: 30 / 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0,
+  );
+
+  static TextStyle get h1 =>
+      YoloStyle.instance.material ? plainH1 : _wideH1;
+
+  static const _wideH1Bold = TextStyle(
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 21,
@@ -45,7 +70,19 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const h2 = TextStyle(
+  static const plainH1Bold = TextStyle(
+    fontFamily: fontFamily,
+    package: fontPackage,
+    fontSize: 24,
+    height: 30 / 24,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
+
+  static TextStyle get h1Bold =>
+      YoloStyle.instance.material ? plainH1Bold : _wideH1Bold;
+
+  static const _wideH2 = TextStyle(
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 17,
@@ -53,6 +90,18 @@ class TextStyles {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
+
+  static const plainH2 = TextStyle(
+    fontFamily: fontFamily,
+    package: fontPackage,
+    fontSize: 20,
+    height: 26 / 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
+
+  static TextStyle get h2 =>
+      YoloStyle.instance.material ? plainH2 : _wideH2;
 
   static const large = TextStyle(
     fontFamily: fontFamily,
@@ -63,7 +112,7 @@ class TextStyles {
     letterSpacing: 0,
   );
 
-  static const display3 = TextStyle(
+  static const _wideDisplay3 = TextStyle(
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 18,
@@ -71,6 +120,18 @@ class TextStyles {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
+
+  static const plainDisplay3 = TextStyle(
+    fontFamily: outfitFontFamily,
+    package: fontPackage,
+    fontSize: 22,
+    height: 28 / 22,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
+
+  static TextStyle get display3 =>
+      YoloStyle.instance.material ? plainDisplay3 : _wideDisplay3;
 
   static const bodyBold = TextStyle(
     fontFamily: fontFamily,

@@ -238,6 +238,19 @@ void main() {
     await shoot(tester, '8-privacy', const PrivacySettingsPage());
   });
 
+  testWidgets('the previous Material look', (tester) async {
+    await YoloSettings.instance.setStyle(material: true);
+    await shoot(tester, '10-material-cards', const HomePage(), dark: false);
+    await shoot(
+      tester,
+      '11-material-settings',
+      const HomePage(),
+      act: () => tester.tap(find.text('Настройки')),
+    );
+    await shoot(tester, '12-material-style', const StyleSettingsPage());
+    await YoloSettings.instance.setStyle(material: false);
+  });
+
   testWidgets('onboarding fits small and large phones', (tester) async {
     await shoot(tester, '9-onboarding', const OnboardingPage());
     await shoot(

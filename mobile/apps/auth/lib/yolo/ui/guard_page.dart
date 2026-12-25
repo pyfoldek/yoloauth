@@ -344,7 +344,7 @@ class _Score extends StatelessWidget {
                     '${(value * 100).round()}',
                     textScaler: TextScaler.noScaling,
                     style: TextStyles.h1.copyWith(
-                      fontSize: 28,
+                      fontSize: YoloStyle.instance.material ? 38 : 28,
                       height: 1,
                       color: scheme.onPrimaryContainer,
                     ),
@@ -361,7 +361,7 @@ class _Score extends StatelessWidget {
                 Text(
                   word,
                   style: TextStyles.h1.copyWith(
-                    fontSize: 22,
+                    fontSize: YoloStyle.instance.material ? 26 : 22,
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
