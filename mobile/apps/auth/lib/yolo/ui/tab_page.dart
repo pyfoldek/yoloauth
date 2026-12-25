@@ -1,4 +1,3 @@
-import 'package:ente_components/theme/yolo_style.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:flutter/material.dart';
 
