@@ -14,7 +14,7 @@ class TabTitle extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyles.h1.copyWith(
-        fontSize: 32,
+        fontSize: 27,
         height: 1.2,
         letterSpacing: -0.5,
         color: Theme.of(context).colorScheme.onSurface,

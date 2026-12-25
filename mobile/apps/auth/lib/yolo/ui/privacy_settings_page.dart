@@ -78,6 +78,9 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainer,
               borderRadius: YoloStyle.radius(Radii.button),
+              border: Border.fromBorderSide(
+                YoloStyle.line(scheme.brightness),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,6 +177,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: YoloStyle.radius(Radii.button),
+        border: Border.fromBorderSide(YoloStyle.line(scheme.brightness)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

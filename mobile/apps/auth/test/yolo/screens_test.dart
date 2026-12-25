@@ -292,6 +292,10 @@ Future<void> _loadFonts() async {
     }
     await loader.load();
   }
+  await (FontLoader('packages/ente_components/Unbounded')..addFont(
+        File('$folder/Unbounded.ttf').readAsBytes().then(ByteData.sublistView),
+      ))
+      .load();
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();

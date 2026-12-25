@@ -1753,6 +1753,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: YoloStyle.radius(27),
+        border: Border.fromBorderSide(YoloStyle.line(scheme.brightness)),
       ),
       child: Row(
         children: [

@@ -34,7 +34,7 @@ class ChoiceChips<T> extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             backgroundColor: scheme.surfaceContainerHighest,
             selectedColor: scheme.primary,
-            side: BorderSide.none,
+            side: YoloStyle.line(scheme.brightness),
             shape: RoundedRectangleBorder(borderRadius: YoloStyle.radius(18)),
           ),
       ],

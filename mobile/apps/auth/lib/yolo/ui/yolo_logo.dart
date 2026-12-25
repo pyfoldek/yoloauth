@@ -31,6 +31,7 @@ class YoloLogo extends StatelessWidget {
         decoration: BoxDecoration(
           color: background ?? scheme.primaryContainer,
           borderRadius: YoloStyle.radius(size * 0.3),
+          border: Border.fromBorderSide(YoloStyle.line(scheme.brightness)),
         ),
         child: CustomPaint(
           painter: _LogoPainter(

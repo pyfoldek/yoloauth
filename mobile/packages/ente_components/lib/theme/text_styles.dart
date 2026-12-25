@@ -19,9 +19,9 @@ class TextStyles {
   );
 
   static const display2 = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: 'Unbounded',
     package: fontPackage,
-    fontSize: 30,
+    fontSize: 25,
     height: 36 / 30,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,
@@ -64,10 +64,10 @@ class TextStyles {
   );
 
   static const display3 = TextStyle(
-    fontFamily: outfitFontFamily,
+    fontFamily: 'Unbounded',
     package: fontPackage,
-    fontSize: 22,
-    height: 28 / 22,
+    fontSize: 18,
+    height: 28 / 18,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );

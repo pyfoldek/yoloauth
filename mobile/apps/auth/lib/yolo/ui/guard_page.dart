@@ -322,6 +322,7 @@ class _Score extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
         borderRadius: YoloStyle.radius(36),
+        border: Border.fromBorderSide(YoloStyle.line(scheme.brightness)),
       ),
       child: Row(
         children: [
@@ -343,7 +344,7 @@ class _Score extends StatelessWidget {
                     '${(value * 100).round()}',
                     textScaler: TextScaler.noScaling,
                     style: TextStyles.h1.copyWith(
-                      fontSize: 38,
+                      fontSize: 28,
                       height: 1,
                       color: scheme.onPrimaryContainer,
                     ),
@@ -360,7 +361,7 @@ class _Score extends StatelessWidget {
                 Text(
                   word,
                   style: TextStyles.h1.copyWith(
-                    fontSize: 26,
+                    fontSize: 22,
                     color: scheme.onPrimaryContainer,
                   ),
                 ),

@@ -247,6 +247,9 @@ class _StyleSettingsPageState extends State<StyleSettingsPage> {
     decoration: BoxDecoration(
       color: context.componentColors.fillLight,
       borderRadius: YoloStyle.radius(Radii.button),
+      border: Border.fromBorderSide(
+        YoloStyle.line(Theme.of(context).brightness),
+      ),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -290,6 +293,9 @@ class _StyleSettingsPageState extends State<StyleSettingsPage> {
           decoration: BoxDecoration(
             color: seed,
             borderRadius: BorderRadius.circular(selected ? 16 : 24),
+            border: Border.fromBorderSide(
+              YoloStyle.line(Theme.of(context).brightness),
+            ),
           ),
           child: selected
               ? const Icon(Icons.check_rounded, color: Colors.white)
