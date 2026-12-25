@@ -110,7 +110,7 @@ jobs:
               working-directory: mobile/apps/auth
             - name: Install SQLite for the database tests
               run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
-            - run: flutter test --no-pub
+            - run: mkdir -p "$YOLO_SHOTS" && flutter test --no-pub
               working-directory: mobile/apps/auth
               env:
                   YOLO_SHOTS: ${{ runner.temp }}/shots
