@@ -41,6 +41,9 @@ flutter:
           weight: 600
         - asset: fonts/Outfit-Bold.ttf
           weight: 700
+    - family: Unbounded
+      fonts:
+        - asset: fonts/Unbounded.ttf
     - family: Gochi Hand
       fonts:
         - asset: fonts/GochiHand-Regular.ttf

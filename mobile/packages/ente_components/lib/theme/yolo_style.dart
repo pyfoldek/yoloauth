@@ -1,4 +1,5 @@
 import 'package:ente_components/theme/colors.dart';
+import 'package:ente_components/theme/yolo_paints.dart';
 import 'package:flutter/material.dart';
 
 /// How far the generated palette strays from the seed colour.
@@ -123,19 +124,17 @@ class YoloStyle extends ChangeNotifier {
       brightness: brightness,
       dynamicSchemeVariant: _variant.scheme,
     );
-    if (brightness == Brightness.light || !_amoled) return base;
-    Color deepen(Color color, double amount) =>
-        Color.lerp(color, Colors.black, amount)!;
-    return base.copyWith(
-      surface: Colors.black,
-      surfaceDim: Colors.black,
-      surfaceContainerLowest: Colors.black,
-      surfaceContainerLow: deepen(base.surfaceContainerLow, 0.55),
-      surfaceContainer: deepen(base.surfaceContainer, 0.45),
-      surfaceContainerHigh: deepen(base.surfaceContainerHigh, 0.35),
-      surfaceContainerHighest: deepen(base.surfaceContainerHighest, 0.25),
+    // The variant decides which accent the paints are made from.
+    return YoloPaints.scheme(
+      base,
+      _variant == YoloVariant.soft ? _seed : base.primary,
+      pureBlack: _amoled && brightness == Brightness.dark,
     );
   }
+
+  /// The line around cards and buttons.
+  static BorderSide line(Brightness brightness) =>
+      BorderSide(color: YoloPaints.line(brightness), width: 2);
 
   ColorTokens _buildTokens(Brightness brightness) {
     final s = scheme(brightness);

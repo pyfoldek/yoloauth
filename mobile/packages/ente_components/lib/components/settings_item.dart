@@ -4,6 +4,7 @@ import 'package:ente_components/components/menu_component.dart';
 import 'package:ente_components/theme/colors.dart';
 import 'package:ente_components/theme/icon_sizes.dart';
 import 'package:ente_components/theme/theme.dart';
+import 'package:ente_components/theme/yolo_paints.dart';
 import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -70,10 +71,8 @@ class SettingsItem extends StatelessWidget {
     if (icon == null && svgIconPath == null) return null;
     final background = isDestructive
         ? colors.warningLight
-        : colors.primaryLight;
-    final foreground = isDestructive
-        ? colors.warning
-        : YoloStyle.onColor(background);
+        : YoloPaints.of(title.codeUnits.fold(0, (sum, unit) => sum + unit));
+    const foreground = YoloPaints.ink;
     return Container(
       width: 44,
       height: 44,
@@ -81,6 +80,7 @@ class SettingsItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: YoloStyle.radius(15),
+        border: Border.all(color: YoloPaints.ink, width: 2),
       ),
       child: icon != null
           ? HugeIcon(icon: icon!, color: foreground, size: 23, strokeWidth: 2)

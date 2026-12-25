@@ -91,7 +91,12 @@ class _FABComponentState extends State<FABComponent> {
                   border: Border.all(color: colors.primaryDark, width: 1),
                   borderRadius: YoloStyle.radius(22),
                 )
-              : null,
+              : BoxDecoration(
+                  border: Border.fromBorderSide(
+                    YoloStyle.line(Theme.of(context).brightness),
+                  ),
+                  borderRadius: YoloStyle.radius(22),
+                ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
             child: Padding(

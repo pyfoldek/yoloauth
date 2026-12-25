@@ -111,8 +111,10 @@ class _MenuComponentState extends State<MenuComponent> {
                   surfaceStyle?.backgroundColor,
                 ),
                 border: Border.all(
-                  color: widget.selected
-                      ? colors.strokeDark
+                  width: 2,
+                  // Items of a group are inside the line of the group.
+                  color: surfaceStyle == null || widget.selected
+                      ? YoloStyle.line(Theme.of(context).brightness).color
                       : Colors.transparent,
                 ),
                 borderRadius: borderRadius,

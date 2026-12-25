@@ -63,6 +63,12 @@ class MenuGroupComponent extends StatelessWidget {
         color: backgroundColor ?? colors.fillLight,
         borderRadius: borderRadius,
       ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: borderRadius,
+        border: Border.fromBorderSide(
+          YoloStyle.line(Theme.of(context).brightness),
+        ),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

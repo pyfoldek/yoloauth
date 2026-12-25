@@ -181,7 +181,12 @@ class _CodeWidgetState extends State<CodeWidget> {
   }
 
   Color _cardColor(ColorScheme scheme, bool isSelected) {
-    if (isSelected) return scheme.primaryContainer;
+    if (isSelected) {
+      // The paint is bright in both themes, white text would vanish on it.
+      return scheme.brightness == Brightness.dark
+          ? scheme.surfaceContainerHighest
+          : scheme.primaryContainer;
+    }
     final brand = _yolo.brandCards
         ? IconUtils.instance.brandColor(_iconName)
         : null;
@@ -218,7 +223,10 @@ class _CodeWidgetState extends State<CodeWidget> {
           duration: const Duration(milliseconds: 180),
           builder: (context, color, child) => Material(
             color: color,
-            borderRadius: radius,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: YoloStyle.line(scheme.brightness),
+            ),
             clipBehavior: Clip.antiAlias,
             child: child,
           ),

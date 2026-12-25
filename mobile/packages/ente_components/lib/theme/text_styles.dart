@@ -28,27 +28,27 @@ class TextStyles {
   );
 
   static const h1 = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: 'Unbounded',
     package: fontPackage,
-    fontSize: 24,
+    fontSize: 21,
     height: 30 / 24,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
 
   static const h1Bold = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: 'Unbounded',
     package: fontPackage,
-    fontSize: 24,
+    fontSize: 21,
     height: 30 / 24,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
 
   static const h2 = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: 'Unbounded',
     package: fontPackage,
-    fontSize: 20,
+    fontSize: 17,
     height: 26 / 20,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,

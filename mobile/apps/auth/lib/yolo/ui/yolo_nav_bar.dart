@@ -1,4 +1,5 @@
 import 'package:ente_components/theme/text_styles.dart';
+import 'package:ente_components/theme/yolo_paints.dart';
 import 'package:ente_components/theme/yolo_style.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -15,7 +16,7 @@ class YoloNavItem {
   final List<List<dynamic>> icon;
 }
 
-/// Floating Material 3 bar: a tinted pill slides behind the active tab.
+/// Floating black bar: a white pill slides behind the active tab.
 class YoloNavBar extends StatelessWidget {
   const YoloNavBar({
     required this.items,
@@ -33,7 +34,6 @@ class YoloNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final radius = YoloStyle.corner(height / 2);
     final count = items.length;
     final position = selectedIndex * 2 / (count - 1) - 1;
@@ -42,15 +42,11 @@ class YoloNavBar extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 420),
       padding: const EdgeInsets.all(_inset),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        color: YoloPaints.dock,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            offset: Offset(0, 6),
-            blurRadius: 18,
-          ),
-        ],
+        border: Border.fromBorderSide(
+          YoloStyle.line(Theme.of(context).brightness),
+        ),
       ),
       child: Stack(
         children: [
@@ -63,7 +59,7 @@ class YoloNavBar extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(
                     (radius - _inset).clamp(0, double.infinity),
                   ),
@@ -83,11 +79,8 @@ class YoloNavBar extends StatelessWidget {
   }
 
   Widget _button(BuildContext context, YoloNavItem item, int index) {
-    final scheme = Theme.of(context).colorScheme;
     final selected = index == selectedIndex;
-    final color = selected
-        ? scheme.onPrimaryContainer
-        : scheme.onSurfaceVariant;
+    final color = selected ? YoloPaints.ink : Colors.white;
     return Semantics(
       button: true,
       selected: selected,

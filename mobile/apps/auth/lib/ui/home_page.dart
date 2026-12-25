@@ -387,6 +387,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: colors.fillLight,
         borderRadius: BorderRadius.circular(Radii.sheet),
+        border: Border.fromBorderSide(
+          YoloStyle.line(Theme.of(context).brightness),
+        ),
       ),
       child: Row(
         children: [
@@ -747,6 +750,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           decoration: BoxDecoration(
             color: colors.fillLight,
             borderRadius: BorderRadius.circular(Radii.sheet),
+            border: Border.fromBorderSide(
+              YoloStyle.line(Theme.of(context).brightness),
+            ),
           ),
           child: Row(
             children: [
@@ -818,6 +824,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: colors.fillLight,
         borderRadius: BorderRadius.circular(Radii.sheet),
+        border: Border.fromBorderSide(
+          YoloStyle.line(Theme.of(context).brightness),
+        ),
       ),
       child: ValueListenableBuilder<Set<String>>(
         valueListenable: _codeDisplayStore.selectedCodeIds,
