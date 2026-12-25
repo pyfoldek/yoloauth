@@ -22,7 +22,7 @@ class TextStyles {
     fontFamily: 'Unbounded',
     package: fontPackage,
     fontSize: 25,
-    height: 36 / 30,
+    height: 36 / 25,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
